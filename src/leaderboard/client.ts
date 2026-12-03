@@ -32,6 +32,24 @@ let generation = 0;
 let token: string | null = null;
 let pending: Promise<string | null> = Promise.resolve(null);
 let finished: { score: number; victory: boolean } | null = null;
+let accepted: SubmitResult | null = null;
+
+/** Index of the single row to mark as the player's best. Ties keep the first row. */
+export function ownBestIndex(
+  entries: { nickname: string; score: number }[],
+  nickname: string,
+): number {
+  const nick = nickname.trim().toLocaleLowerCase();
+  if (!nick) return -1;
+  let best = -1;
+  let index = -1;
+  entries.forEach((entry, i) => {
+    if (entry.nickname.trim().toLocaleLowerCase() !== nick || entry.score <= best) return;
+    best = entry.score;
+    index = i;
+  });
+  return index;
+}
 
 export function loadNickname(): string {
   try {
@@ -54,6 +72,7 @@ export function beginRun(): void {
   const gen = ++generation;
   token = null;
   finished = null;
+  accepted = null;
   pending = requestToken(gen);
 }
 
@@ -151,6 +170,7 @@ export function messageForSubmit(status: number, error?: string, listed?: boolea
 
 /** Submit the finished run. Uses the score captured at finalize, not a typed score. */
 export async function submitNickname(nickname: string): Promise<SubmitResult> {
+  if (accepted?.ok) return accepted;
   const problem = nicknameProblem(nickname);
   if (!problem) saveNickname(nickname.trim());
   const runToken = token ?? (await withTimeout(pending, 8000).catch(() => null));
@@ -162,7 +182,11 @@ export async function submitNickname(nickname: string): Promise<SubmitResult> {
     victory: run.victory,
     token: runToken,
   });
-  if (result.burnToken) token = null;
+  if (result.burnToken) {
+    token = null;
+    pending = Promise.resolve(null);
+  }
+  if (result.ok) accepted = result;
   return result;
 }
 

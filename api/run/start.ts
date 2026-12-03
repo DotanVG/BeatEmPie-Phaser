@@ -1,8 +1,6 @@
-import { unavailable } from '../lib/http.ts';
-import { handleStart } from '../lib/handlers.ts';
-import { productionDeps } from '../lib/production.ts';
-
-export const config = { runtime: 'nodejs' };
+import { unavailable } from '../_lib/http.ts';
+import { handleStart } from '../_lib/handlers.ts';
+import { productionDeps } from '../_lib/production.ts';
 
 export default {
   async fetch(request: Request): Promise<Response> {

@@ -4,6 +4,7 @@ import {
   COPY,
   fetchBoard,
   loadNickname,
+  ownBestIndex,
   submitNickname,
   type BoardEntry,
 } from './client.ts';
@@ -72,6 +73,23 @@ function ensureStyle(): void {
     #lb-board li { display: grid; grid-template-columns: 3rem 1fr auto auto; gap: 8px; padding: 6px 8px; border-radius: 8px; }
     #lb-board li.is-you { background: rgba(255, 224, 138, 0.18); color: #ffe08a; }
     #lb-board .lb-terms { color: #9aa0c0; font-size: 14px; }
+    #lb-bar .lb-save-short { display: none; }
+    @media (pointer: coarse), (max-height: 500px) {
+      #lb-bar {
+        flex-wrap: nowrap; gap: 6px; padding: 4px 8px;
+        bottom: max(4px, env(safe-area-inset-bottom));
+        width: min(960px, calc(100% - 12px));
+      }
+      #lb-bar input { width: 7.5rem; min-height: 34px; padding: 2px 8px; }
+      #lb-bar button { min-height: 34px; padding: 2px 10px; font-size: 14px; }
+      #lb-bar .lb-save-long { display: none; }
+      #lb-bar .lb-save-short { display: inline; }
+      #lb-bar [data-status] {
+        flex: 1 1 auto; min-width: 0; min-height: 0; text-align: left;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px;
+      }
+      #lb-bar [data-status]:empty { display: none; }
+    }
     @media (orientation: portrait) and (pointer: coarse) {
       #lb-bar, #lb-board { display: none !important; }
     }
@@ -116,7 +134,13 @@ function mountBar(scene: Phaser.Scene): () => void {
   label.append(input);
   const save = document.createElement('button');
   save.type = 'submit';
-  save.textContent = 'Save to leaderboard';
+  const saveLong = document.createElement('span');
+  saveLong.className = 'lb-save-long';
+  saveLong.textContent = 'Save to leaderboard';
+  const saveShort = document.createElement('span');
+  saveShort.className = 'lb-save-short';
+  saveShort.textContent = 'Save';
+  save.append(saveLong, saveShort);
   const board = document.createElement('button');
   board.type = 'button';
   board.textContent = 'Board';
@@ -134,9 +158,15 @@ function mountBar(scene: Phaser.Scene): () => void {
     save.disabled = true;
     status.textContent = 'Saving…';
     void submitNickname(input.value).then((result) => {
-      save.disabled = false;
       status.textContent = result.message;
-      if (result.ok) openLeaderboard(scene, { fresh: true });
+      status.title = result.message;
+      if (result.ok) {
+        save.disabled = true;
+        save.textContent = 'Saved';
+        openLeaderboard(scene, { fresh: true });
+        return;
+      }
+      save.disabled = false;
     }).catch(() => {
       save.disabled = false;
       status.textContent = COPY.offline;
@@ -223,16 +253,10 @@ function mountBoard(scene: Phaser.Scene, fresh: boolean): () => void {
       return;
     }
     status.textContent = '';
-    const nick = loadNickname().trim().toLocaleLowerCase();
-    let best = -1;
-    if (nick) {
-      for (const entry of entries) {
-        if (entry.nickname.trim().toLocaleLowerCase() === nick && entry.score > best) best = entry.score;
-      }
-    }
-    for (const entry of entries) {
+    const youAt = ownBestIndex(entries, loadNickname());
+    entries.forEach((entry, index) => {
       const li = document.createElement('li');
-      const you = nick !== '' && entry.nickname.trim().toLocaleLowerCase() === nick && entry.score === best;
+      const you = index === youAt;
       if (you) li.className = 'is-you';
       const rank = document.createElement('span');
       rank.textContent = String(entry.rank);
@@ -244,7 +268,7 @@ function mountBoard(scene: Phaser.Scene, fresh: boolean): () => void {
       tag.textContent = you ? 'you' : entry.victory ? 'win' : '';
       li.append(rank, name, score, tag);
       list.append(li);
-    }
+    });
   };
   const load = (next: 'all' | 'week') => {
     range = next;

@@ -14,7 +14,7 @@ Preview and Production share that one Upstash store. Every Redis key (boards, ru
 
 ## API
 
-Same-origin only. No CORS headers and no cookies.
+Same-origin only. No CORS headers and no cookies. Route files live in `api/`. Shared helpers live in `api/_lib/` so Vercel does not deploy them as extra functions. Source imports use a `.ts` extension; `rewriteRelativeImportExtensions` rewrites those to `.js` in the emitted functions.
 
 | Method | Path | Role |
 | --- | --- | --- |

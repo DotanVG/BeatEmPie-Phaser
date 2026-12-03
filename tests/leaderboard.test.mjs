@@ -10,11 +10,11 @@ import {
   nicknameProblem,
   rejectScore,
 } from '../src/leaderboard/rules.ts';
-import { COPY, beginRun, currentRunToken, messageForSubmit, submitWith } from '../src/leaderboard/client.ts';
-import { MemoryStore } from '../api/lib/memory.ts';
-import { keyPrefix } from '../api/lib/prefix.ts';
-import { deriveSigningSecret, readToken, signToken } from '../api/lib/token.ts';
-import { handleBoard, handleStart, handleSubmit } from '../api/lib/handlers.ts';
+import { COPY, beginRun, currentRunToken, messageForSubmit, ownBestIndex, rememberFinishedRun, submitNickname, submitWith } from '../src/leaderboard/client.ts';
+import { MemoryStore } from '../api/_lib/memory.ts';
+import { keyPrefix } from '../api/_lib/prefix.ts';
+import { deriveSigningSecret, readToken, signToken } from '../api/_lib/token.ts';
+import { handleBoard, handleStart, handleSubmit } from '../api/_lib/handlers.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -341,6 +341,38 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
   } finally {
     globalThis.fetch = original;
   }
+
+  let submits = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/api/run/start')) {
+      return new Response(JSON.stringify({ token: 'run-token' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    submits += 1;
+    return new Response(JSON.stringify({ ok: true, listed: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    beginRun();
+    rememberFinishedRun(20, false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const first = await submitNickname('Pie');
+    const second = await submitNickname('Pie');
+    assert.equal(first.ok, true);
+    assert.equal(second.message, first.message);
+    assert.equal(submits, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('a tied personal best highlights one row', () => {
+  const entries = [
+    { nickname: 'Pie', score: 10 },
+    { nickname: 'pie', score: 10 },
+    { nickname: 'Other', score: 9 },
+  ];
+  assert.equal(ownBestIndex(entries, 'Pie'), 0);
+  assert.equal(ownBestIndex(entries, '  '), -1);
+  assert.equal(ownBestIndex([{ nickname: 'Noam', score: 4 }, { nickname: 'Noam', score: 9 }], 'noam'), 1);
 });
 
 test('hook, storage names and version stay wired without a new env var', () => {
@@ -358,7 +390,7 @@ test('hook, storage names and version stay wired without a new env var', () => {
   const config = JSON.parse(read('vercel.json'));
   assert.deepEqual(config.regions, ['fra1']);
   assert.match(config.headers[1].headers[0].value, /frame-ancestors/);
-  const upstash = read('api/lib/upstash.ts');
+  const upstash = read('api/_lib/upstash.ts');
   assert.match(upstash, /Redis\.fromEnv/);
   assert.match(upstash, /KV_REST_API_URL/);
   assert.match(upstash, /KV_REST_API_TOKEN/);
