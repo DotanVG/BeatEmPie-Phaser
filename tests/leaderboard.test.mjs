@@ -12,6 +12,7 @@ import {
 } from '../src/leaderboard/rules.ts';
 import { COPY, beginRun, currentRunToken, messageForSubmit, submitWith } from '../src/leaderboard/client.ts';
 import { MemoryStore } from '../api/lib/memory.ts';
+import { keyPrefix } from '../api/lib/prefix.ts';
 import { deriveSigningSecret, readToken, signToken } from '../api/lib/token.ts';
 import { handleBoard, handleStart, handleSubmit } from '../api/lib/handlers.ts';
 
@@ -20,7 +21,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 function world(ip = '203.0.113.10') {
   let now = Date.UTC(2026, 0, 1, 12, 0, 0);
   const store = new MemoryStore(() => now);
-  const deps = { store, secret: 'test-secret', now: () => now };
+  const deps = { store, secret: 'test-secret', now: () => now, prefix: 'preview:' };
   const post = (pathname, body, extra = {}) => new Request(`https://game.test${pathname}`, {
     method: 'POST',
     headers: {
@@ -85,6 +86,45 @@ test('score rejects use server elapsed and allow the exact rate cap', () => {
   assert.equal(rejectScore({ score: 100, victory: false, elapsedMs: 14_000 }), null);
 });
 
+test('key prefix is prod only in production and keeps preview off that board', async () => {
+  assert.equal(keyPrefix('production'), 'prod:');
+  assert.equal(keyPrefix('preview'), 'preview:');
+  assert.equal(keyPrefix('development'), 'preview:');
+  assert.equal(keyPrefix(undefined), 'preview:');
+  assert.equal(keyPrefix(''), 'preview:');
+
+  let now = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const store = new MemoryStore(() => now);
+  const depsFor = (prefix) => ({ store, secret: 'test-secret', now: () => now, prefix });
+  const save = async (prefix, ip, score) => {
+    const deps = depsFor(prefix);
+    const started = await handleStart(new Request('https://game.test/api/run/start', {
+      method: 'POST',
+      headers: { 'x-real-ip': ip },
+    }), deps);
+    const { token } = await started.json();
+    now += 20_000;
+    const saved = await handleSubmit(new Request('https://game.test/api/leaderboard/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-real-ip': ip },
+      body: JSON.stringify({ token, nickname: 'Pie', score, victory: false, version: GAME_VERSION }),
+    }), deps);
+    assert.equal(saved.status, 200);
+  };
+  await save('preview:', '203.0.113.9', 100);
+  await save('prod:', '203.0.113.8', 500);
+  const scores = async (prefix) => {
+    const res = await handleBoard(new Request('https://game.test/api/leaderboard?range=all'), depsFor(prefix));
+    const body = await res.json();
+    return body.entries.map((entry) => entry.score);
+  };
+  assert.deepEqual(await scores('preview:'), [100]);
+  assert.deepEqual(await scores('prod:'), [500]);
+  assert.equal(await store.pttl('lb:all'), -2);
+  assert.equal(await store.pttl('preview:lb:all'), -1);
+  assert.equal(await store.pttl('prod:lb:all'), -1);
+});
+
 test('iso week keys use the UTC week-year', () => {
   assert.equal(isoWeekKey(Date.UTC(2026, 0, 1)), '2026-W01');
   assert.equal(isoWeekKey(Date.UTC(2025, 11, 29)), '2026-W01');
@@ -140,7 +180,8 @@ test('server elapsed ignores any client-reported time', async () => {
   assert.equal(early.status, 400);
   assert.equal(early.body.error, 'elapsed');
   const runId = started.token.split('.')[0];
-  assert.equal(await game.store.get(`run:${runId}`), `v1:${Date.UTC(2026, 0, 1, 12, 0, 0)}`);
+  assert.equal(await game.store.get(`preview:run:${runId}`), `v1:${Date.UTC(2026, 0, 1, 12, 0, 0)}`);
+  assert.equal(await game.store.get(`run:${runId}`), null);
   game.advance(10_000);
   const ok = await game.submit(started.token, { score: 40_000, victory: false });
   assert.equal(ok.status, 200);
@@ -218,7 +259,8 @@ test('rate limits are per IP hash and per token', async () => {
   }), submitter.deps);
   assert.equal(limited.status, 429);
   const runId = started.token.split('.')[0];
-  assert.match(await submitter.store.get(`run:${runId}`), /^v1:/);
+  assert.match(await submitter.store.get(`preview:run:${runId}`), /^v1:/);
+  assert.equal(await submitter.store.get(`run:${runId}`), null);
 });
 
 test('boards keep the top 50 for the ISO week and all-time', async () => {
@@ -239,9 +281,11 @@ test('boards keep the top 50 for the ISO week and all-time', async () => {
   assert.equal(week.body.range, 'week');
   assert.equal(week.body.week, '2026-W01');
   assert.equal(week.body.entries.length, 50);
-  const weekTtl = await game.store.pttl('lb:week:2026-W01');
+  const weekTtl = await game.store.pttl('preview:lb:week:2026-W01');
   assert.ok(weekTtl > 14 * 86_400_000 && weekTtl <= 15 * 86_400_000);
-  assert.equal(await game.store.pttl('lb:all'), -1);
+  assert.equal(await game.store.pttl('lb:week:2026-W01'), -2);
+  assert.equal(await game.store.pttl('preview:lb:all'), -1);
+  assert.equal(await game.store.pttl('lb:all'), -2);
   const bad = await game.board('nope');
   assert.equal(bad.status, 400);
 });

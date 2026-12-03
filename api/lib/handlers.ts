@@ -13,6 +13,8 @@ export interface HandlerDeps {
   store: LbStore;
   secret: string;
   now: () => number;
+  /** `prod:` or `preview:`. Applied to every Redis key. */
+  prefix: string;
 }
 
 interface StoredEntry {
@@ -25,11 +27,12 @@ interface StoredEntry {
   at: number;
 }
 
-const RUN_PREFIX = 'run:';
-const ALL_KEY = 'lb:all';
+function key(deps: HandlerDeps, name: string): string {
+  return `${deps.prefix}${name}`;
+}
 
-function weekKey(nowMs: number): string {
-  return `lb:week:${isoWeekKey(nowMs)}`;
+function weekKey(deps: HandlerDeps, nowMs: number): string {
+  return key(deps, `lb:week:${isoWeekKey(nowMs)}`);
 }
 
 async function allow(store: LbStore, key: string, limit: number): Promise<boolean> {
@@ -84,12 +87,12 @@ function publicEntry(entry: StoredEntry, rank: number) {
 export async function handleStart(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
   const ip = await ipHash(deps.secret, clientIp(request));
-  if (!(await allow(deps.store, `rl:start:${ip}`, LIMITS.startsPerMinute))) {
+  if (!(await allow(deps.store, key(deps, `rl:start:${ip}`), LIMITS.startsPerMinute))) {
     return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
   }
   const runId = crypto.randomUUID();
   const issuedAt = deps.now();
-  await deps.store.set(`${RUN_PREFIX}${runId}`, `v1:${issuedAt}`, LIMITS.runTtlSeconds);
+  await deps.store.set(key(deps, `run:${runId}`), `v1:${issuedAt}`, LIMITS.runTtlSeconds);
   const token = await signToken(deps.secret, runId, issuedAt);
   return json(200, { token });
 }
@@ -97,7 +100,7 @@ export async function handleStart(request: Request, deps: HandlerDeps): Promise<
 export async function handleSubmit(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
   const ip = await ipHash(deps.secret, clientIp(request));
-  if (!(await allow(deps.store, `rl:submit:${ip}`, LIMITS.submitsPerMinute))) {
+  if (!(await allow(deps.store, key(deps, `rl:submit:${ip}`), LIMITS.submitsPerMinute))) {
     return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
   }
 
@@ -120,7 +123,7 @@ export async function handleSubmit(request: Request, deps: HandlerDeps): Promise
   const parsed = await readToken(deps.secret, body.token);
   if (!parsed) return json(401, { error: 'token' });
 
-  if (!(await allow(deps.store, `rl:submit:run:${parsed.runId}`, LIMITS.submitsPerMinute))) {
+  if (!(await allow(deps.store, key(deps, `rl:submit:run:${parsed.runId}`), LIMITS.submitsPerMinute))) {
     return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
   }
 
@@ -137,13 +140,13 @@ export async function handleSubmit(request: Request, deps: HandlerDeps): Promise
   if (now < parsed.issuedAt) return json(400, { error: 'elapsed' });
   const elapsedMs = now - parsed.issuedAt;
   if (elapsedMs > LIMITS.runTtlSeconds * 1000) {
-    await deps.store.getdel(`${RUN_PREFIX}${parsed.runId}`);
+    await deps.store.getdel(key(deps, `run:${parsed.runId}`));
     return json(401, { error: 'token' });
   }
   const scoreProblem = rejectScore({ score: body.score, victory: body.victory, elapsedMs });
   if (scoreProblem) return json(400, { error: scoreProblem });
 
-  const runKey = `${RUN_PREFIX}${parsed.runId}`;
+  const runKey = key(deps, `run:${parsed.runId}`);
   const stored = await deps.store.getdel(runKey);
   if (stored !== `v1:${parsed.issuedAt}`) return json(409, { error: 'used' });
 
@@ -157,15 +160,16 @@ export async function handleSubmit(request: Request, deps: HandlerDeps): Promise
     at: now,
   };
   const member = JSON.stringify(entry);
-  const week = weekKey(now);
-  await deps.store.zadd(ALL_KEY, entry.score, member);
+  const week = weekKey(deps, now);
+  const allTimeKey = key(deps, 'lb:all');
+  await deps.store.zadd(allTimeKey, entry.score, member);
   await deps.store.zadd(week, entry.score, member);
   await deps.store.expire(week, LIMITS.weekTtlSeconds);
-  await keepTop(deps.store, ALL_KEY);
+  await keepTop(deps.store, allTimeKey);
   await keepTop(deps.store, week);
 
   const [allTime, weekly] = await Promise.all([
-    readBoard(deps.store, ALL_KEY),
+    readBoard(deps.store, allTimeKey),
     readBoard(deps.store, week),
   ]);
   const listed = allTime.some((row) => row.id === entry.id) || weekly.some((row) => row.id === entry.id);
@@ -177,8 +181,8 @@ export async function handleBoard(request: Request, deps: HandlerDeps): Promise<
   const range = new URL(request.url).searchParams.get('range') ?? 'all';
   if (range !== 'all' && range !== 'week') return json(400, { error: 'range' });
   const now = deps.now();
-  const key = range === 'week' ? weekKey(now) : ALL_KEY;
-  const entries = await readBoard(deps.store, key);
+  const boardKey = range === 'week' ? weekKey(deps, now) : key(deps, 'lb:all');
+  const entries = await readBoard(deps.store, boardKey);
   return json(
     200,
     {

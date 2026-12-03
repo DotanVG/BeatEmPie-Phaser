@@ -10,6 +10,8 @@ Vercel Functions (Node, `fra1`) plus Upstash Redis from the Vercel Marketplace f
 
 Runtime names, already set for Production and Preview: `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL`, `REDIS_URL`. The server uses `@upstash/redis` `Redis.fromEnv()`, which reads `KV_REST_API_URL` and `KV_REST_API_TOKEN`. The signing key is `HMAC-SHA256(key = KV_REST_API_TOKEN, message = "beatempie-leaderboard-v1")`. No new env var. Values are never logged, returned, or committed.
 
+Preview and Production share that one Upstash store. Every Redis key (boards, run tokens, and rate-limit keys) is prefixed from `VERCEL_ENV`, which Vercel sets per deployment: `prod:` when `VERCEL_ENV === 'production'`, and `preview:` for preview, development, and local runs where the variable is absent. A QA submit on a preview deploy cannot appear on the live board. Manual removal has to use the prefixed key.
+
 ## API
 
 Same-origin only. No CORS headers and no cookies.
@@ -30,7 +32,7 @@ Errors: `{ "error": "<code>" }` with 400 (body, nickname, length, chars, score, 
 
 `runId.issuedAt.hmac` where `hmac` is HMAC-SHA256 over `runId.issuedAt` using the derived key. `runId` is a UUID. `issuedAt` is server `Date.now()` at start.
 
-`run:<runId>` stores `v1:<issuedAt>` with a 2 hour TTL. Submit checks the signature, then the limits, then `GETDEL`. A second submit, a missing key, or a mismatched value is rejected. A bad nickname or a failed score check does not delete the key, so the player can fix the name. A run older than 2 hours is deleted and rejected. Fights longer than 2 hours cannot be saved.
+`<prefix>run:<runId>` stores `v1:<issuedAt>` with a 2 hour TTL. The prefix is `prod:` or `preview:` (see above). Submit checks the signature, then the limits, then `GETDEL`. A second submit, a missing key, or a mismatched value is rejected. A bad nickname or a failed score check does not delete the key, so the player can fix the name. A run older than 2 hours is deleted and rejected. Fights longer than 2 hours cannot be saved.
 
 ## Score limits
 
@@ -45,20 +47,20 @@ Elapsed is server time from token issue to submit. These limits block absurd sco
 
 ## Boards
 
-Each accepted submit is its own entry. Redis sorted sets:
+Each accepted submit is its own entry. Redis sorted sets, under the same `prod:` or `preview:` prefix as the run token:
 
-- `lb:all` — no TTL, trimmed to 50 highest
-- `lb:week:<ISO week>` — for example `lb:week:2026-W01`, TTL 15 days from the latest submit, trimmed to 50
+- `<prefix>lb:all` — no TTL, trimmed to 50 highest
+- `<prefix>lb:week:<ISO week>` — for example `preview:lb:week:2026-W01`, TTL 15 days from the latest submit, trimmed to 50
 
 The member is JSON: nickname, score, victory, `elapsedMs`, game version, server timestamp, plus a random `id` so two equal rows do not collapse. The id is not returned. Nothing else is stored. No mode field: there is one campaign.
 
 ## Rate limit and IP
 
-Fixed 60 second windows, `INCR` plus `EXPIRE` on the first hit:
+Fixed 60 second windows, `INCR` plus `EXPIRE` on the first hit. These keys use the same prefix as the boards:
 
-- 10 starts per minute per IP hash
-- 5 submits per minute per IP hash
-- 5 submit attempts per minute per run token
+- `<prefix>rl:start:<ip hash>` — 10 starts per minute
+- `<prefix>rl:submit:<ip hash>` — 5 submits per minute
+- `<prefix>rl:submit:run:<runId>` — 5 submit attempts per minute for that token
 
 The IP is read from `x-real-ip` or the first `x-forwarded-for` hop, then HMAC-hashed with the signing key. Only the hash is used, as a key that expires in about a minute. The address is not written to the board and is not kept.
 

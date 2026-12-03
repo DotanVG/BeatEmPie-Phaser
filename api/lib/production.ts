@@ -1,4 +1,5 @@
 import type { HandlerDeps } from './handlers.ts';
+import { keyPrefixFromEnv } from './prefix.ts';
 import { deriveSigningSecret } from './token.ts';
 import { kvToken, upstashStore } from './upstash.ts';
 
@@ -6,7 +7,7 @@ let pending: Promise<HandlerDeps> | null = null;
 
 async function create(): Promise<HandlerDeps> {
   const secret = await deriveSigningSecret(kvToken());
-  return { store: upstashStore(), secret, now: () => Date.now() };
+  return { store: upstashStore(), secret, now: () => Date.now(), prefix: keyPrefixFromEnv() };
 }
 
 export function productionDeps(): Promise<HandlerDeps> {
