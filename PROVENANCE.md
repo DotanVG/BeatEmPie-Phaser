@@ -25,7 +25,7 @@ Exact original copy commits are unknown unless identified below.
 | `vercel.json` | Count-Dawn and Orbital-Breach: `vercel.json` | CSP enforcement vs report-only, allowed origins, cache matchers and per-repo deployment commands differ. Never replace the whole file to synchronize headers. |
 | `eslint.config.js` | Count-Dawn: `eslint.config.js` | Shared flat-config structure; ignores, Node tooling globals and rule severities differ. Orbital has no equivalent ESLint config. |
 | `public/analytics.js` | Count-Dawn: `public/analytics.js`; Orbital-Breach: `client/public/analytics.js` | Same GA bootstrap pattern; hostname and measurement ID are per-game parameters. |
-| `public/consent.js` | Byte-identical copy in all five GA sites (games, Dotkemon `web/consent.js`, personal site `public/consent.js`) | Shared cookie consent v1.0.0; never edit one copy alone. `analytics.js` now only holds per-site settings. |
+| `public/consent.js` | Byte-identical copy in all five GA sites (games, Dotkemon `web/consent.js`, personal site `public/consent.js`) | Shared cookie consent v1.0.1; never edit one copy alone. `analytics.js` now only holds per-site settings. |
 
 GA bootstrap first appears here in `6b5e1df1ac1a8f8e1e449206480e5832261d03c3`
 (2026-10-22), in Count-Dawn in `e7dd6ee0dbddcfab8c338e6f54892a746a7b9a01`,
