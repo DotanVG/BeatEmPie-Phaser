@@ -23,6 +23,7 @@ import { InputSystem } from '../systems/InputSystem';
 import { Hud } from '../ui/Hud';
 import { TouchControls } from '../ui/TouchControls';
 import type { CursorScene } from './CursorScene';
+import { beginRun, rememberFinishedRun } from '../leaderboard/client';
 
 /**
  * The gameplay scene. Owns the player, all systems, the enemy/pickup groups and
@@ -107,6 +108,7 @@ export class GameScene extends Phaser.Scene {
     this.audio.playMusic(AUDIO.musicCalm);
     this.pies.selectIndex(0);
     this.waves.begin();
+    beginRun();
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown, this);
   }
@@ -293,6 +295,7 @@ export class GameScene extends Phaser.Scene {
     this.gameEnded = true;
     this.isInputLocked = true;
     const record = this.combat.finalize();
+    rememberFinishedRun(this.combat.score, victory);
 
     // Defeat lingers longer so the full death animation (collapse → X-X eyes) is seen.
     this.time.delayedCall(victory ? 1400 : 2400, () => {
