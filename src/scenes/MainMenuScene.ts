@@ -16,6 +16,7 @@ import { stepFloaters, type MenuFloaterBounds, type MenuFloaterState } from '../
 import { getHudRightInset } from '../game/displayPolicy';
 import { installMissClickPuff, menuPieDrop } from '../ui/menuPieFx';
 import { openLeaderboard } from '../leaderboard/panel';
+import { setConsentMenuLinks } from '../utils/consentLinks';
 
 interface MenuFloater {
   image: Phaser.GameObjects.Image;
@@ -175,7 +176,9 @@ export class MainMenuScene extends Phaser.Scene {
 
     this.input.keyboard?.once('keydown-ENTER', () => this.startGame());
     this.input.keyboard?.once('keydown-SPACE', () => this.startGame());
+    setConsentMenuLinks(true);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      setConsentMenuLinks(false);
       document.removeEventListener('fullscreenchange', this.relayoutTopRight);
       document.removeEventListener('webkitfullscreenchange', this.relayoutTopRight as EventListener);
       window.removeEventListener('resize', this.relayoutTopRight);
@@ -410,6 +413,7 @@ export class MainMenuScene extends Phaser.Scene {
    * below it, and the game begins seamlessly with her standing exactly there.
    */
   private startGame(): void {
+    setConsentMenuLinks(false);
     if (this.starting) return;
     this.starting = true;
     this.audio.playSfx(AUDIO.uiClick);

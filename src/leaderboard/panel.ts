@@ -8,6 +8,7 @@ import {
   submitNickname,
   type BoardEntry,
 } from './client.ts';
+import { nicknameBarShift } from './barPlace.ts';
 
 const STYLE_ID = 'lb-style';
 
@@ -101,6 +102,38 @@ function stopKeys(node: HTMLElement): void {
   node.addEventListener('keydown', (event) => event.stopPropagation());
 }
 
+function applyBarShift(form: HTMLElement): void {
+  const host = form.parentElement?.getBoundingClientRect();
+  const node = document.querySelector('.dvc-bar');
+  const consent = node instanceof HTMLElement ? node.getBoundingClientRect() : null;
+  const shift = host ? nicknameBarShift(host, consent) : null;
+  form.style.left = '';
+  form.style.width = '';
+  form.style.transform = '';
+  form.style.bottom = '';
+  if (!shift) return;
+  if ('left' in shift) {
+    form.style.transform = 'none';
+    form.style.left = `${Math.ceil(shift.left)}px`;
+    form.style.width = `${Math.floor(shift.width)}px`;
+    form.style.bottom = 'max(8px, env(safe-area-inset-bottom))';
+    return;
+  }
+  form.style.bottom = `${Math.ceil(shift.bottom)}px`;
+}
+
+function watchConsentBox(form: HTMLElement): () => void {
+  const run = () => applyBarShift(form);
+  run();
+  const observer = new MutationObserver(run);
+  if (document.body) observer.observe(document.body, { childList: true });
+  window.addEventListener('resize', run);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('resize', run);
+  };
+}
+
 /** Nickname + save on the victory / game-over screen. Play stays available if this fails. */
 export function attachResultLeaderboard(
   scene: Phaser.Scene,
@@ -150,6 +183,7 @@ function mountBar(scene: Phaser.Scene): () => void {
   form.append(label, save, board, status);
   stopKeys(form);
   parent().append(form);
+  const unwatch = watchConsentBox(form);
 
   board.addEventListener('click', () => openLeaderboard(scene, { fresh: false }));
   form.addEventListener('submit', (event) => {
@@ -173,7 +207,10 @@ function mountBar(scene: Phaser.Scene): () => void {
     });
   });
 
-  return () => form.remove();
+  return () => {
+    unwatch();
+    form.remove();
+  };
 }
 
 /** All-time / this week. The player's own best row is highlighted from the name saved on this device. */

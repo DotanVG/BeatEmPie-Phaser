@@ -11,6 +11,7 @@ import {
   rejectScore,
 } from '../src/leaderboard/rules.ts';
 import { COPY, beginRun, currentRunToken, messageForSubmit, ownBestIndex, rememberFinishedRun, submitNickname, submitWith } from '../src/leaderboard/client.ts';
+import { nicknameBarShift } from '../src/leaderboard/barPlace.ts';
 import { MemoryStore } from '../api/_lib/memory.ts';
 import { keyPrefix } from '../api/_lib/prefix.ts';
 import { deriveSigningSecret, readToken, signToken } from '../api/_lib/token.ts';
@@ -362,6 +363,18 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('nickname bar moves beside a compact consent box and above a centered one', () => {
+  const host = { left: 0, right: 844, top: 0, bottom: 390 };
+  const compact = { left: 8, right: 300, top: 250, bottom: 382 };
+  const beside = nicknameBarShift(host, compact);
+  assert.equal(beside.left, 308);
+  assert.equal(beside.width, 844 - 300 - 8 - 8);
+  assert.equal(nicknameBarShift(host, null), null);
+  const centered = { left: 400, right: 900, top: 1000, bottom: 1060 };
+  const tall = { left: 0, right: 1440, top: 0, bottom: 1080 };
+  assert.deepEqual(nicknameBarShift(tall, centered), { bottom: 1080 - 1000 + 8 });
 });
 
 test('a tied personal best highlights one row', () => {
