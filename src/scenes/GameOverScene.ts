@@ -7,6 +7,7 @@ import { makeButton } from '../ui/Button';
 import { withEmojiPadding } from '../utils/text';
 import { popIn } from '../utils/animation';
 import { installMissClickPuff } from '../ui/menuPieFx';
+import { attachResultLeaderboard } from '../leaderboard/panel';
 
 /** Defeat summary with restart / menu and a high-score notice. */
 export class GameOverScene extends Phaser.Scene {
@@ -115,7 +116,7 @@ export class GameOverScene extends Phaser.Scene {
 
     rest.push(
       this.add
-        .text(cx, GAME_HEIGHT - 60, this.sys.game.device.input.touch ? 'Tap Retry to jump straight back in' : 'Press R to retry', {
+        .text(cx, 800, this.sys.game.device.input.touch ? 'Tap Retry to jump straight back in' : 'Press R to retry', {
           fontFamily: 'Trebuchet MS, sans-serif',
           fontSize: '28px',
           color: '#7a7fb0',
@@ -128,6 +129,8 @@ export class GameOverScene extends Phaser.Scene {
     this.tweens.add({ targets: [bg, dim], alpha: { from: 0, to: 1 }, duration: 500, ease: 'Quad.easeOut' });
     this.tweens.add({ targets: title, alpha: 1, duration: 900, delay: 250, ease: 'Quad.easeInOut' });
     this.tweens.add({ targets: rest, alpha: 1, duration: 600, delay: 1000, ease: 'Quad.easeOut' });
+
+    attachResultLeaderboard(this, { victory: false });
 
     this.time.delayedCall(1050, () => {
       const retry = makeButton(this, cx - 220, 720, '↻  Retry', () => this.restart(), { width: 380 });

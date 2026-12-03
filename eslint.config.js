@@ -4,7 +4,7 @@ import tsparser from '@typescript-eslint/parser';
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'public/**', '*.config.js'],
+    ignores: ['dist/**', 'node_modules/**', 'public/**', '.vercel/**', '*.config.js'],
   },
   js.configs.recommended,
   {
@@ -33,7 +33,24 @@ export default [
     },
   },
   {
-    files: ['src/**/*.ts'],
+    files: ['tests/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        Request: 'readonly',
+        Response: 'readonly',
+        fetch: 'readonly',
+        crypto: 'readonly',
+        console: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['src/**/*.ts', 'api/**/*.ts'],
     languageOptions: {
       parser: tsparser,
       parserOptions: {
@@ -41,6 +58,12 @@ export default [
         sourceType: 'module',
       },
       globals: {
+        crypto: 'readonly',
+        fetch: 'readonly',
+        Request: 'readonly',
+        Response: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
         window: 'readonly',
         document: 'readonly',
         navigator: 'readonly',
