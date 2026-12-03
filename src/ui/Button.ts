@@ -10,6 +10,8 @@ export interface ButtonOptions {
   textColor?: string;
   /** Default true: a random pie falls onto the button and the action fires on splat. */
   pieDrop?: boolean;
+  /** Keep the button clickable after the first action. Menu navigation stays one-shot. */
+  repeat?: boolean;
 }
 
 /**
@@ -78,9 +80,19 @@ export function makeButton(
     if (!pressed || fired) return;
     pressed = false;
     fired = true;
+    const release = () => {
+      if (opts.repeat) fired = false;
+    };
     // Menu pie mechanic: the action fires when the pie splats on the button (~0.4s).
-    if (opts.pieDrop === false) onClick();
-    else menuPieDrop(scene, container.x, container.y, onClick);
+    if (opts.pieDrop === false) {
+      onClick();
+      release();
+    } else {
+      menuPieDrop(scene, container.x, container.y, () => {
+        onClick();
+        release();
+      });
+    }
   });
 
   return container;
