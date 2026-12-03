@@ -7,6 +7,7 @@ import { makeButton } from '../ui/Button';
 import { emojiText, withEmojiPadding } from '../utils/text';
 import { popIn } from '../utils/animation';
 import { installMissClickPuff } from '../ui/menuPieFx';
+import { attachResultLeaderboard } from '../leaderboard/panel';
 
 /** Victory summary shown after Captain Leviathan is defeated. */
 export class VictoryScene extends Phaser.Scene {
@@ -110,6 +111,8 @@ export class VictoryScene extends Phaser.Scene {
         });
       },
     });
+
+    attachResultLeaderboard(this, { victory: true });
 
     const again = makeButton(this, cx - 220, 720, '↻  Play Again', () => this.restart(), { width: 380 });
     const menu = makeButton(this, cx + 220, 720, '☰  Menu', () => this.toMenu(), { width: 380 });

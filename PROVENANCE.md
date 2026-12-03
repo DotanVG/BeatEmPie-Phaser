@@ -22,7 +22,7 @@ Exact original copy commits are unknown unless identified below.
 
 | Local file | Sibling equivalents | Intentional differences / drift to review |
 | --- | --- | --- |
-| `vercel.json` | Count-Dawn and Orbital-Breach: `vercel.json` | CSP enforcement vs report-only, allowed origins, cache matchers and per-repo deployment commands differ. Never replace the whole file to synchronize headers. |
+| `vercel.json` | Count-Dawn and Orbital-Breach: `vercel.json` | CSP enforcement vs report-only, allowed origins, cache matchers and per-repo deployment commands differ. Never replace the whole file to synchronize headers. BeatEmPie additionally sets top-level `"regions": ["fra1"]` so leaderboard functions run next to the Upstash database (2026-12-03). That region is not copied to siblings. |
 | `eslint.config.js` | Count-Dawn: `eslint.config.js` | Shared flat-config structure; ignores, Node tooling globals and rule severities differ. Orbital has no equivalent ESLint config. |
 | `public/analytics.js` | Count-Dawn: `public/analytics.js`; Orbital-Breach: `client/public/analytics.js` | Same GA bootstrap pattern; hostname and measurement ID are per-game parameters. |
 | `public/consent.js` | Byte-identical copy in all five GA sites (games, Dotkemon `web/consent.js`, personal site `public/consent.js`) | Shared cookie consent v1.0.1; never edit one copy alone. `analytics.js` now only holds per-site settings. |

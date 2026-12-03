@@ -15,6 +15,7 @@ import { PieInfoCard } from '../ui/PieInfoCard';
 import { stepFloaters, type MenuFloaterBounds, type MenuFloaterState } from '../utils/menuFloaters';
 import { getHudRightInset } from '../game/displayPolicy';
 import { installMissClickPuff, menuPieDrop } from '../ui/menuPieFx';
+import { openLeaderboard } from '../leaderboard/panel';
 import { setConsentMenuLinks } from '../utils/consentLinks';
 
 interface MenuFloater {
@@ -140,6 +141,15 @@ export class MainMenuScene extends Phaser.Scene {
         ),
       )
       .setOrigin(0.5);
+
+    const board = makeButton(this, cx, 940, '🏆  Leaderboard', () => openLeaderboard(this), {
+      width: 460,
+      height: 76,
+      fontSize: 32,
+      pieDrop: false,
+      repeat: true,
+    });
+    popIn(this, board, 1, 280);
 
     this.add
       .text(cx, 840, `BEST SCORE  ${SaveSystem.getHighScore()}`, {
