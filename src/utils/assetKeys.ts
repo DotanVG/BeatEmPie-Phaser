@@ -1,7 +1,7 @@
 /**
  * Single source of truth for asset keys. No magic strings elsewhere.
  *
- * REAL assets (loaded from /public/assets) are marked. Everything else is a
+ * REAL assets (loaded from /public/assets) are marked; Romi enemy keys are built below. Everything else is a
  * placeholder texture generated procedurally at load time (see
  * PreloadScene + utils/placeholders). Missing art/audio never breaks the game.
  */
@@ -37,13 +37,10 @@ export const TEX = {
   lock: 'tex-lock',
   pickup: 'tex-pickup',
 
-  // Enemies (placeholder textures keyed per kind)
-  fish: 'tex-fish',
-  angryFish: 'tex-angry-fish',
-  pufferFish: 'tex-puffer-fish',
-  whale: 'tex-whale',
-  bossWhale: 'tex-boss-whale',
 } as const;
+
+/** Romi sheets and animations share keys; all art is authored facing RIGHT. */
+export const enemyAssetKey = (kind: string, anim: string): string => `romi-${kind}-${anim}`;
 
 export const AUDIO = {
   // --- Real music (from /public/assets/audio/music) ---

@@ -1,0 +1,389 @@
+[
+  {
+    "kind": "pufferFish",
+    "anim": "swim",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 8,
+    "loop": true
+  },
+  {
+    "kind": "pufferFish",
+    "anim": "inflate",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 5,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "kind": "pufferFish",
+    "anim": "inflated-idle",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 2,
+    "fps": 5,
+    "loop": true
+  },
+  {
+    "kind": "pufferFish",
+    "anim": "deflate",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 3,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "kind": "pufferFish",
+    "anim": "hit",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 1,
+    "fps": 1,
+    "loop": false
+  },
+  {
+    "kind": "pufferFish",
+    "anim": "death",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 6,
+    "loop": false
+  },
+  {
+    "kind": "pufferFish",
+    "anim": "poison-puff",
+    "frameW": 183,
+    "frameH": 183,
+    "frames": 4,
+    "fps": 8,
+    "loop": true
+  },
+  {
+    "kind": "fish",
+    "anim": "swim",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 10,
+    "loop": true
+  },
+  {
+    "kind": "fish",
+    "anim": "bite",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 3,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "kind": "fish",
+    "anim": "hit",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "fish",
+    "anim": "death",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "angryFish",
+    "anim": "swim",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 10,
+    "loop": true
+  },
+  {
+    "kind": "angryFish",
+    "anim": "windup",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 2,
+    "fps": 7,
+    "loop": false
+  },
+  {
+    "kind": "angryFish",
+    "anim": "dash-bite",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 3,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "kind": "angryFish",
+    "anim": "hit",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "angryFish",
+    "anim": "death",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "whale",
+    "anim": "swim",
+    "frameW": 213,
+    "frameH": 141,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+  },
+  {
+    "kind": "whale",
+    "anim": "slam",
+    "frameW": 213,
+    "frameH": 141,
+    "frames": 4,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "kind": "whale",
+    "anim": "hit",
+    "frameW": 213,
+    "frameH": 141,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "whale",
+    "anim": "death",
+    "frameW": 213,
+    "frameH": 141,
+    "frames": 5,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "bossWhale",
+    "anim": "swim",
+    "frameW": 213,
+    "frameH": 159,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+  },
+  {
+    "kind": "bossWhale",
+    "anim": "slam",
+    "frameW": 213,
+    "frameH": 159,
+    "frames": 4,
+    "fps": 10,
+    "loop": false
+  },
+  {
+    "kind": "bossWhale",
+    "anim": "hit",
+    "frameW": 213,
+    "frameH": 159,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "bossWhale",
+    "anim": "death",
+    "frameW": 213,
+    "frameH": 159,
+    "frames": 5,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "bossWhale",
+    "anim": "roar",
+    "frameW": 213,
+    "frameH": 159,
+    "frames": 4,
+    "fps": 8,
+    "loop": true
+  },
+  {
+    "kind": "seaUrchin",
+    "anim": "crawl",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+  },
+  {
+    "kind": "seaUrchin",
+    "anim": "puff-telegraph",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 3,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "seaUrchin",
+    "anim": "burst",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 3,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "kind": "seaUrchin",
+    "anim": "hit",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "seaUrchin",
+    "anim": "death",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "seaUrchin",
+    "anim": "spine",
+    "frameW": 45,
+    "frameH": 21,
+    "frames": 2,
+    "fps": 12,
+    "loop": true
+  },
+  {
+    "kind": "seaSnake",
+    "anim": "slither",
+    "frameW": 243,
+    "frameH": 135,
+    "frames": 6,
+    "fps": 8,
+    "loop": true
+  },
+  {
+    "kind": "seaSnake",
+    "anim": "coil",
+    "frameW": 243,
+    "frameH": 135,
+    "frames": 3,
+    "fps": 6,
+    "loop": false
+  },
+  {
+    "kind": "seaSnake",
+    "anim": "lunge",
+    "frameW": 243,
+    "frameH": 135,
+    "frames": 3,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "kind": "seaSnake",
+    "anim": "recover",
+    "frameW": 243,
+    "frameH": 135,
+    "frames": 2,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "seaSnake",
+    "anim": "hit",
+    "frameW": 243,
+    "frameH": 135,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "seaSnake",
+    "anim": "death",
+    "frameW": 243,
+    "frameH": 135,
+    "frames": 5,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "jellyfish",
+    "anim": "bob",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 6,
+    "fps": 8,
+    "loop": true
+  },
+  {
+    "kind": "jellyfish",
+    "anim": "charge-glow",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 3,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "jellyfish",
+    "anim": "shock",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 12,
+    "loop": false
+  },
+  {
+    "kind": "jellyfish",
+    "anim": "hit",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 1,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "jellyfish",
+    "anim": "death",
+    "frameW": 171,
+    "frameH": 171,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
+  },
+  {
+    "kind": "jellyfish",
+    "anim": "zone",
+    "frameW": 183,
+    "frameH": 183,
+    "frames": 4,
+    "fps": 8,
+    "loop": true
+  }
+]

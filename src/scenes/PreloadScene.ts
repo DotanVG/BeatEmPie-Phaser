@@ -3,6 +3,7 @@ import { GAME_WIDTH, GAME_HEIGHT, COLORS } from '../game/constants';
 import { PLAYER_IMAGES, PLAYER_SHEETS, PLAYER_FRAME, PIE_IMAGES, SFX_FILES, TEX, ANIM } from '../utils/assetKeys';
 import { generatePlaceholderTextures } from '../utils/placeholders';
 import { registerPlayerAnims } from '../utils/playerAnims';
+import { loadEnemySheets, registerEnemyAnims } from '../utils/enemyAnims';
 
 /**
  * Loads the real assets (player sprites + music) with a progress bar, then
@@ -16,6 +17,7 @@ export class PreloadScene extends Phaser.Scene {
 
   preload(): void {
     this.buildLoadingBar();
+    loadEnemySheets(this);
 
     for (const [key, path] of Object.entries(PLAYER_IMAGES)) this.load.image(key, path);
     for (const [key, path] of Object.entries(PIE_IMAGES)) this.load.image(key, path);
@@ -40,6 +42,7 @@ export class PreloadScene extends Phaser.Scene {
     this.time.delayedCall(0, () => {
       generatePlaceholderTextures(this);
       registerPlayerAnims(this);
+      registerEnemyAnims(this);
       // Launch the persistent cursor overlay exactly once; it outlives scene changes.
       this.scene.launch('CursorScene');
       this.scene.start('MainMenuScene');

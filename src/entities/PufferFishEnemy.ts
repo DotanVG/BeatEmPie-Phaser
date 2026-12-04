@@ -28,10 +28,12 @@ export class PufferFishEnemy extends Enemy {
       if (dist < this.triggerRange) this.beginCharge();
       else this.moveToward(p.x, p.y);
     } else if (this.pufferState === 'charging') {
+      this.pose = this.timer > 850 - 5 / 12 * 1000 ? 'inflate' : 'inflated-idle';
       this.setVelocity(0, 0);
       this.timer -= deltaMs;
       if (this.timer <= 0) this.burst();
     } else {
+      this.pose = this.timer > 1200 ? 'deflate' : 'swim';
       this.timer -= deltaMs;
       this.moveToward(p.x, p.y, 0.35);
       if (this.timer <= 0) this.pufferState = 'approach';
@@ -42,25 +44,13 @@ export class PufferFishEnemy extends Enemy {
     this.pufferState = 'charging';
     this.timer = 850;
     this.gscene.audio.playSfx(AUDIO.fire, 0.5);
-    this.gscene.tweens.add({
-      targets: this,
-      scaleX: this.def.scale * 1.5,
-      scaleY: this.def.scale * 1.5,
-      duration: 850,
-      ease: 'Quad.easeIn',
-    });
-    this.gscene.effects.ring(this.x, this.y, this.burstRange, 0xc7ff8a, 850);
+    this.pose = 'inflate';
+    this.setVelocity(0, 0);
   }
 
   private burst(): void {
-    this.gscene.tweens.add({ targets: this, scaleX: this.def.scale, scaleY: this.def.scale, duration: 140 });
-    this.gscene.effects.burst(this.x, this.y, {
-      tints: [0xc7ff8a, 0xffffff, 0xa8e063],
-      count: 22,
-      speed: 360,
-      lifespan: 460,
-      scale: 1.2,
-    });
+    this.gscene.enemyHazards.poisonPuff(this);
+    this.pose = 'deflate';
     this.gscene.effects.shake('small');
 
     const p = this.gscene.player;

@@ -81,7 +81,8 @@ export interface PieType {
   unlockWave: number;
 }
 
-export type EnemyKind = 'fish' | 'angryFish' | 'pufferFish' | 'whale' | 'bossWhale';
+export type EnemyKind = 'fish' | 'angryFish' | 'pufferFish' | 'whale' | 'bossWhale'
+  | 'seaUrchin' | 'seaSnake' | 'jellyfish';
 
 export interface EnemyType {
   id: EnemyKind;

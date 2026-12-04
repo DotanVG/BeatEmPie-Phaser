@@ -1,5 +1,5 @@
 import type { EnemyType, EnemyKind } from '../types/game';
-import { TEX } from '../utils/assetKeys';
+import { enemyAssetKey } from '../utils/assetKeys.ts';
 
 export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
   fish: {
@@ -12,8 +12,8 @@ export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
     bodyRadius: 34,
     knockbackResist: 0.1,
     ccResist: 0,
-    textureKey: TEX.fish,
-    tint: 0x5fd1ff,
+    textureKey: enemyAssetKey('fish', 'swim'),
+    tint: 0xffffff,
     scale: 1,
     pushForce: 60,
   },
@@ -27,9 +27,9 @@ export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
     bodyRadius: 38,
     knockbackResist: 0.15,
     ccResist: 0.1,
-    textureKey: TEX.angryFish,
-    tint: 0xff7a4d,
-    scale: 1.05,
+    textureKey: enemyAssetKey('angryFish', 'swim'),
+    tint: 0xffffff,
+    scale: 1,
     pushForce: 90,
   },
   pufferFish: {
@@ -42,9 +42,9 @@ export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
     bodyRadius: 46,
     knockbackResist: 0.3,
     ccResist: 0.15,
-    textureKey: TEX.pufferFish,
-    tint: 0xc7ff8a,
-    scale: 1.1,
+    textureKey: enemyAssetKey('pufferFish', 'swim'),
+    tint: 0xffffff,
+    scale: 1,
     pushForce: 80,
   },
   whale: {
@@ -57,9 +57,9 @@ export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
     bodyRadius: 80,
     knockbackResist: 0.7,
     ccResist: 0.4,
-    textureKey: TEX.whale,
-    tint: 0x6a7bd6,
-    scale: 1,
+    textureKey: enemyAssetKey('whale', 'swim'),
+    tint: 0xffffff,
+    scale: 1.5,
     pushForce: 220,
   },
   bossWhale: {
@@ -72,9 +72,27 @@ export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
     bodyRadius: 150,
     knockbackResist: 1,
     ccResist: 0.7,
-    textureKey: TEX.bossWhale,
-    tint: 0xffffff, // boss texture is drawn pre-coloured (purple body + gold crown)
-    scale: 1,
+    textureKey: enemyAssetKey('bossWhale', 'swim'),
+    tint: 0xffffff,
+    scale: 2,
     pushForce: 360,
+  },
+  seaUrchin: {
+    id: 'seaUrchin', displayName: 'Sea Urchin',
+    maxHealth: 90, speed: 32, contactDamage: 12, scoreValue: 280,
+    bodyRadius: 40, knockbackResist: 0.5, ccResist: 0.2,
+    textureKey: enemyAssetKey('seaUrchin', 'crawl'), tint: 0xffffff, scale: 1.5, pushForce: 90,
+  },
+  seaSnake: {
+    id: 'seaSnake', displayName: 'Sea Snake',
+    maxHealth: 100, speed: 120, contactDamage: 16, scoreValue: 320,
+    bodyRadius: 42, knockbackResist: 0.25, ccResist: 0.15,
+    textureKey: enemyAssetKey('seaSnake', 'slither'), tint: 0xffffff, scale: 1, pushForce: 100,
+  },
+  jellyfish: {
+    id: 'jellyfish', displayName: 'Jellyfish',
+    maxHealth: 85, speed: 55, contactDamage: 8, scoreValue: 300,
+    bodyRadius: 40, knockbackResist: 0.2, ccResist: 0.15,
+    textureKey: enemyAssetKey('jellyfish', 'bob'), tint: 0xffffff, scale: 1, pushForce: 60,
   },
 };
