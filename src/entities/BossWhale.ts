@@ -34,6 +34,7 @@ export class BossWhale extends Enemy {
   }
 
   protected override updateAI(deltaMs: number): void {
+    this.pose = this.phase === 'summon' ? 'roar' : this.phase === 'charge' || this.phase === 'splash' ? 'slam' : 'swim';
     this.phaseTimer -= deltaMs;
     switch (this.phase) {
       case 'reposition':

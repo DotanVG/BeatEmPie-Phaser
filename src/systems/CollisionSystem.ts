@@ -15,7 +15,8 @@ export class CollisionSystem {
 
   private onPlayerEnemy: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (_playerObj, enemyObj) => {
     const enemy = enemyObj as unknown as Enemy;
-    if (!enemy.isAlive || !this.scene.player.isAlive) return;
+    if (!enemy.isAlive || !enemy.canContactDamage || !this.scene.player.isAlive) return;
+    enemy.onPlayerContact();
     this.scene.player.takeDamage(enemy.def.contactDamage, enemy.x, enemy.y);
   };
 
