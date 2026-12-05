@@ -33,13 +33,44 @@ interface ShowcaseIcon {
 }
 
 interface MenuSwimmer {
-  image: Phaser.GameObjects.Image;
+  image: Phaser.GameObjects.Sprite;
   vx: number;
   baseY: number;
   bobPhase: number;
   radius: number;
   dying: boolean;
 }
+
+/** Readable background opacity; 0.24 read as "vanishing" on the navy menu. */
+const MENU_SWIMMER_ALPHA = 0.65;
+const MENU_SWIMMER_EDGE = 160;
+/** Just above the background, below all menu chrome (title/buttons/text). */
+const MENU_SWIMMER_DEPTH = DEPTHS.BACKGROUND + 1;
+const MENU_CHROME_DEPTH = 8;
+
+/** Menu-only scales: keep the kind size order without huge whales filling a lane. */
+const MENU_SWIMMER_SCALE: Record<EnemyKind, number> = {
+  fish: 0.95,
+  angryFish: 0.95,
+  pufferFish: 1,
+  seaUrchin: 1,
+  jellyfish: 1,
+  seaSnake: 1.05,
+  whale: 1.1,
+  bossWhale: 1.2,
+};
+
+/**
+ * Horizontal swim lanes that miss the title (~126–234), subtitle (~274–306),
+ * pie row (~347–423), PLAY button (~490–590) and Leaderboard (~902–978).
+ * Large whales only fit the mid-lower lane.
+ */
+const MENU_SWIMMER_BANDS_SMALL: { min: number; max: number }[] = [
+  { min: 54, max: 68 },
+  { min: 650, max: 850 },
+];
+const MENU_SWIMMER_BANDS_LARGE: { min: number; max: number }[] = [{ min: 700, max: 790 }];
+const MENU_SWIMMER_LARGE: ReadonlySet<EnemyKind> = new Set(['whale', 'bossWhale']);
 
 /** Title screen: pitch, play button, controls, high score and a mute toggle. */
 export class MainMenuScene extends Phaser.Scene {
@@ -66,6 +97,8 @@ export class MainMenuScene extends Phaser.Scene {
   create(): void {
     this.sound.stopAll();
     this.starting = false;
+    // Field initializers do not re-run on scene restart; stale entries blocked new spawns.
+    this.swimmers = [];
     this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, TEX.bgGradient);
     this.buildFloatingPies();
     installMissClickPuff(this);
@@ -94,7 +127,8 @@ export class MainMenuScene extends Phaser.Scene {
           108,
         ),
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(MENU_CHROME_DEPTH);
     popIn(this, title, 1, 360);
 
     this.add
@@ -105,7 +139,8 @@ export class MainMenuScene extends Phaser.Scene {
         align: 'center',
         wordWrap: { width: 1200 },
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(MENU_CHROME_DEPTH);
 
     this.buildPieShowcase(cx, 385);
 
@@ -140,7 +175,8 @@ export class MainMenuScene extends Phaser.Scene {
           28,
         ),
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(MENU_CHROME_DEPTH);
 
     const board = makeButton(this, cx, 940, '🏆  Leaderboard', () => openLeaderboard(this), {
       width: 460,
@@ -149,6 +185,7 @@ export class MainMenuScene extends Phaser.Scene {
       pieDrop: false,
       repeat: true,
     });
+    board.setDepth(MENU_CHROME_DEPTH);
     popIn(this, board, 1, 280);
 
     this.add
@@ -158,7 +195,8 @@ export class MainMenuScene extends Phaser.Scene {
         color: COLORS.goldHex,
         fontStyle: 'bold',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(MENU_CHROME_DEPTH);
 
     this.buildMuteToggle();
     this.layoutTopRight();
@@ -172,7 +210,8 @@ export class MainMenuScene extends Phaser.Scene {
         fontSize: '24px',
         color: '#7a7fb0',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(MENU_CHROME_DEPTH);
 
     this.input.keyboard?.once('keydown-ENTER', () => this.startGame());
     this.input.keyboard?.once('keydown-SPACE', () => this.startGame());
@@ -230,6 +269,7 @@ export class MainMenuScene extends Phaser.Scene {
     PIE_TYPES.forEach((pie, i) => {
       const image = this.add
         .image(startX + i * gap, y, pie.assetKey)
+        .setDepth(MENU_CHROME_DEPTH)
         .setInteractive({ useHandCursor: true });
       const baseScale = iconSize / Math.max(image.width, image.height);
       image.setScale(baseScale);
@@ -251,13 +291,21 @@ export class MainMenuScene extends Phaser.Scene {
     });
   }
 
-  /** Up to 5 translucent enemies swim across the menu; a floater hit whacks them away. */
+  /** Up to 8 translucent enemies swim across the menu; a floater hit whacks them away. */
   private updateSwimmers(time: number, dt: number): void {
     for (let i = this.swimmers.length - 1; i >= 0; i--) {
       const s = this.swimmers[i];
       if (s.dying) continue;
       s.image.x += s.vx * dt;
       s.image.y = s.baseY + Math.sin(time / 1000 * 1.6 + s.bobPhase) * 12;
+      // Fade only at the left/right edges so mid-screen bodies stay readable.
+      const x = s.image.x;
+      let alpha = MENU_SWIMMER_ALPHA;
+      if (x < MENU_SWIMMER_EDGE) alpha *= Math.max(0, x / MENU_SWIMMER_EDGE);
+      else if (x > GAME_WIDTH - MENU_SWIMMER_EDGE) {
+        alpha *= Math.max(0, (GAME_WIDTH - x) / MENU_SWIMMER_EDGE);
+      }
+      s.image.setAlpha(alpha);
 
       const gone = s.vx > 0 ? s.image.x > GAME_WIDTH + 120 : s.image.x < -120;
       if (gone) {
@@ -290,17 +338,23 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   private spawnSwimmer(): void {
-    if (this.swimmers.length >= 5) return;
-    const kinds: EnemyKind[] = ['fish', 'fish', 'angryFish', 'pufferFish', 'whale'];
-    const def = ENEMY_TYPES[Phaser.Utils.Array.GetRandom(kinds)];
+    if (this.swimmers.length >= 8) return;
+    const kinds: EnemyKind[] = [
+      'fish', 'angryFish', 'pufferFish', 'whale', 'bossWhale', 'seaUrchin', 'seaSnake', 'jellyfish',
+    ];
+    const kind = Phaser.Utils.Array.GetRandom(kinds);
+    const def = ENEMY_TYPES[kind];
     const fromLeft = Math.random() < 0.5;
-    const y = Phaser.Math.Between(120, GAME_HEIGHT - 140);
+    const bands = MENU_SWIMMER_LARGE.has(kind) ? MENU_SWIMMER_BANDS_LARGE : MENU_SWIMMER_BANDS_SMALL;
+    const band = Phaser.Utils.Array.GetRandom(bands);
+    const y = Phaser.Math.Between(band.min, band.max);
+    const scale = MENU_SWIMMER_SCALE[kind];
     const image = this.add
-      .image(fromLeft ? -100 : GAME_WIDTH + 100, y, def.textureKey)
-      .setTint(def.tint)
-      .setAlpha(0.24)
-      .setDepth(DEPTHS.BACKGROUND + 1)
-      .setScale(def.scale * 0.9);
+      .sprite(fromLeft ? -100 : GAME_WIDTH + 100, y, def.textureKey, 0)
+      .setAlpha(MENU_SWIMMER_ALPHA)
+      .setDepth(MENU_SWIMMER_DEPTH)
+      .setScale(scale);
+    if (this.anims.exists(def.textureKey)) image.play(def.textureKey);
     // Romi enemy art faces right; flip when swimming left.
     image.setFlipX(!fromLeft);
     this.swimmers.push({
@@ -308,7 +362,7 @@ export class MainMenuScene extends Phaser.Scene {
       vx: (fromLeft ? 1 : -1) * Phaser.Math.Between(60, 140),
       baseY: y,
       bobPhase: Math.random() * Math.PI * 2,
-      radius: def.bodyRadius * 0.9,
+      radius: def.bodyRadius * (scale / Math.max(def.scale, 0.01)),
       dying: false,
     });
   }
@@ -389,6 +443,7 @@ export class MainMenuScene extends Phaser.Scene {
         ),
       )
       .setOrigin(1, 0)
+      .setDepth(MENU_CHROME_DEPTH)
       .setInteractive({ useHandCursor: true });
     this.muteLabel.on('pointerdown', () => {
       // Pie falls onto the toggle; the sound state flips on splat.
