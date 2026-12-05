@@ -5,6 +5,7 @@ export class MemoryStore implements LbStore {
   private readonly kv = new Map<string, string>();
   private readonly zsets = new Map<string, Map<string, number>>();
   private readonly deadlines = new Map<string, number>();
+  private readonly hashes = new Map<string, Map<string, string>>();
   private readonly now: () => number;
 
   constructor(now: () => number) {
@@ -16,13 +17,14 @@ export class MemoryStore implements LbStore {
     if (at != null && at <= this.now()) {
       this.kv.delete(key);
       this.zsets.delete(key);
+      this.hashes.delete(key);
       this.deadlines.delete(key);
     }
   }
 
   private has(key: string): boolean {
     this.purge(key);
-    return this.kv.has(key) || this.zsets.has(key);
+    return this.kv.has(key) || this.zsets.has(key) || this.hashes.has(key);
   }
 
   async get(key: string): Promise<string | null> {
@@ -64,37 +66,36 @@ export class MemoryStore implements LbStore {
     this.deadlines.set(key, this.now() + seconds * 1000);
   }
 
-  async zadd(key: string, score: number, member: string): Promise<void> {
+  async zadd(key: string, score: number, member: string, options?: { gt: boolean }): Promise<number> {
     this.purge(key);
     const set = this.zsets.get(key) ?? new Map<string, number>();
+    const previous = set.get(member);
+    if (options?.gt && previous != null && previous >= score) return 0;
     set.set(member, score);
     this.zsets.set(key, set);
+    return previous === score ? 0 : 1;
   }
 
-  async zcard(key: string): Promise<number> {
+  async hset(key: string, field: string, value: string): Promise<void> {
     this.purge(key);
-    return this.zsets.get(key)?.size ?? 0;
+    const hash = this.hashes.get(key) ?? new Map<string, string>();
+    hash.set(field, value);
+    this.hashes.set(key, hash);
   }
 
-  async zremrangebyrank(key: string, start: number, stop: number): Promise<void> {
-    const ranked = this.ranked(key);
-    if (ranked.length === 0) return;
-    const from = this.clamp(start, ranked.length);
-    const to = this.clamp(stop, ranked.length);
-    if (from > to) return;
-    const set = this.zsets.get(key);
-    if (!set) return;
-    for (let i = from; i <= to; i++) set.delete(ranked[i].member);
+  async hmget(key: string, fields: string[]): Promise<(string | null)[]> {
+    this.purge(key);
+    return fields.map((field) => this.hashes.get(key)?.get(field) ?? null);
   }
 
-  async zrange(key: string, start: number, stop: number): Promise<string[]> {
-    const ranked = this.ranked(key);
-    if (ranked.length === 0) return [];
-    const from = this.clamp(start, ranked.length);
-    const to = this.clamp(stop, ranked.length);
-    if (from > to) return [];
-    const highFirst = ranked.slice().reverse();
-    return highFirst.slice(from, to + 1).map((row) => row.member);
+  async zrangeWithScores(key: string, start: number, stop: number): Promise<{ member: string; score: number }[]> {
+    const rows = this.ranked(key).reverse();
+    return rows.slice(start, stop < 0 ? stop + rows.length + 1 : stop + 1);
+  }
+
+  async zscore(key: string, member: string): Promise<number | null> {
+    this.purge(key);
+    return this.zsets.get(key)?.get(member) ?? null;
   }
 
   private ranked(key: string): { member: string; score: number }[] {
@@ -106,8 +107,4 @@ export class MemoryStore implements LbStore {
       .sort((a, b) => a.score - b.score || (a.member < b.member ? -1 : a.member > b.member ? 1 : 0));
   }
 
-  private clamp(index: number, length: number): number {
-    const resolved = index < 0 ? index + length : index;
-    return Math.max(0, Math.min(length - 1, resolved));
-  }
 }

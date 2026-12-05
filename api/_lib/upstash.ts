@@ -53,18 +53,26 @@ export function upstashStore(): LbStore {
     async expire(key, seconds) {
       await db.expire(key, seconds);
     },
-    async zadd(key, score, member) {
-      await db.zadd(key, { score, member });
+    async zadd(key, score, member, options) {
+      return (await db.zadd(key, options?.gt ? { ch: true, gt: true } : { ch: true }, { score, member })) ?? 0;
     },
-    async zcard(key) {
-      return db.zcard(key);
+    async hset(key, field, value) {
+      await db.hset(key, { [field]: value });
     },
-    async zremrangebyrank(key, start, stop) {
-      await db.zremrangebyrank(key, start, stop);
+    async hmget(key, fields) {
+      if (!fields.length) return [];
+      const values = await db.hmget<Record<string, unknown>>(key, ...fields);
+      return fields.map((field) => asString(values?.[field]));
     },
-    async zrange(key, start, stop) {
-      const rows = await db.zrange<string[]>(key, start, stop, { rev: true });
-      return rows.map((row) => (typeof row === 'string' ? row : JSON.stringify(row)));
+    async zrangeWithScores(key, start, stop) {
+      const flat = await db.zrange<(string | number)[]>(key, start, stop, { rev: true, withScores: true });
+      const rows: { member: string; score: number }[] = [];
+      for (let i = 0; i < flat.length; i += 2) rows.push({ member: String(flat[i]), score: Number(flat[i + 1]) });
+      return rows;
+    },
+    async zscore(key, member) {
+      const score = await db.zscore(key, member);
+      return score == null ? null : Number(score);
     },
   };
 }
