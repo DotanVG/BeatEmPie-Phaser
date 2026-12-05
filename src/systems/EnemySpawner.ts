@@ -6,6 +6,7 @@ import { AngryFishEnemy } from '../entities/AngryFishEnemy';
 import { PufferFishEnemy } from '../entities/PufferFishEnemy';
 import { WhaleEnemy } from '../entities/WhaleEnemy';
 import { BossWhale } from '../entities/BossWhale';
+import { RomiEnemy } from '../entities/RomiEnemy';
 import { ARENA } from '../game/constants';
 import { randBetween } from '../utils/math';
 
@@ -15,6 +16,10 @@ export class EnemySpawner {
 
   private construct(kind: EnemyKind, x: number, y: number): Enemy {
     switch (kind) {
+      case 'seaUrchin':
+      case 'seaSnake':
+      case 'jellyfish':
+        return new RomiEnemy(this.scene, x, y, kind);
       case 'fish':
         return new FishEnemy(this.scene, x, y);
       case 'angryFish':

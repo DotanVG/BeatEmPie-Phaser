@@ -6,7 +6,7 @@ import { GameEvents } from '../game/GameEvents';
 import { StatusController, StatusApply } from './StatusController';
 import { hitFlash } from '../utils/animation';
 import { emojiText } from '../utils/text';
-import { TEX } from '../utils/assetKeys';
+import { TEX, AUDIO, enemyAssetKey } from '../utils/assetKeys';
 
 /** Zombie-green flash tint for confused (mushroomed) enemies. */
 const ZOMBIE_TINT = 0x63e06a;
@@ -36,6 +36,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected wanderAngle = 0;
   protected dead = false;
 
+  private hitPoseTimer = 0;
+  private contactPoseTimer = 0;
+  protected pose = '';
+
   private statusText?: Phaser.GameObjects.Text;
   private iceImage?: Phaser.GameObjects.Image;
   private blinkPhase = 0;
@@ -59,7 +63,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(this.isBoss ? DEPTHS.ENEMY + 1 : DEPTHS.ENEMY);
     this.setTint(def.tint);
     this.setCollideWorldBounds(false);
-    (this.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    const radius = def.bodyRadius / def.scale;
+    body.setCircle(radius, this.width / 2 - radius, this.height / 2 - radius);
+    this.pose = this.movePose;
+    this.playPose(this.pose);
   }
 
   get isAlive(): boolean {
@@ -90,7 +99,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   takeDamage(amount: number, opts: DamageOpts = {}): void {
     if (this.dead) return;
     this.health -= amount;
-    if (!opts.fromDot) hitFlash(this.gscene, this, undefined, () => this.refreshTint());
+    if (!opts.fromDot) {
+      this.hitPoseTimer = 125;
+      hitFlash(this.gscene, this, undefined, () => this.refreshTint());
+    }
 
     // Damage numbers (DOT ticks shown smaller & dimmer to avoid spam).
     this.gscene.effects.floatingText(
@@ -143,7 +155,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       isBoss: this.isBoss,
     });
 
-    this.gscene.audio.playSfx('sfx-enemy-death');
+    this.gscene.audio.playSfx(AUDIO.enemyDeath);
     this.gscene.effects.burst(this.x, this.y, {
       tints: [this.def.tint, 0xffffff, 0xfff4d6],
       count: 14,
@@ -152,20 +164,21 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       scale: 1,
     });
 
-    this.gscene.tweens.add({
-      targets: this,
-      scale: this.def.scale * 1.3,
-      alpha: 0,
-      angle: this.flipX ? -120 : 120,
-      duration: 280,
-      ease: 'Quad.easeIn',
-      onComplete: () => this.destroy(),
-    });
+    this.clearTint();
+    const deathKey = enemyAssetKey(this.def.id, 'death');
+    if (this.gscene.anims.exists(deathKey)) {
+      this.play(deathKey);
+      this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.destroy());
+    } else {
+      this.gscene.tweens.add({ targets: this, alpha: 0, duration: 400, onComplete: () => this.destroy() });
+    }
   }
 
   /** Per-frame logic, driven by GameScene.update (not preUpdate, so it pauses cleanly). */
   tick(deltaMs: number): void {
     if (this.dead) return;
+    this.hitPoseTimer = Math.max(0, this.hitPoseTimer - deltaMs);
+    this.contactPoseTimer = Math.max(0, this.contactPoseTimer - deltaMs);
     this.status.update(deltaMs, this);
     if (this.dead) return;
 
@@ -178,19 +191,48 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
 
     if (this.status.isFrozen || this.status.isStunned) {
+      this.anims.pause();
       this.setVelocity(0, 0);
       this.updateStatusFx(deltaMs);
       return;
     }
 
+    this.anims.resume();
+    this.pose = this.movePose;
     if (this.status.isConfused) {
       this.updateConfused(deltaMs);
     } else {
       this.updateAI(deltaMs);
     }
 
-    this.setFlipX((this.body as Phaser.Physics.Arcade.Body).velocity.x < -2);
+    const vx = (this.body as Phaser.Physics.Arcade.Body).velocity.x;
+    if (Math.abs(vx) > 2) this.setFlipX(vx < 0);
+    else this.setFlipX(this.gscene.player.x < this.x);
+    const pose = this.pose !== this.movePose ? this.pose
+      : this.contactPoseTimer > 0 ? this.contactPose : this.movePose;
+    this.playPose(this.hitPoseTimer > 0 ? 'hit' : pose);
     this.updateStatusFx(deltaMs);
+  }
+
+  protected get movePose(): string {
+    return this.def.id === 'seaUrchin' ? 'crawl' : this.def.id === 'seaSnake' ? 'slither'
+      : this.def.id === 'jellyfish' ? 'bob' : 'swim';
+  }
+
+  private get contactPose(): string {
+    return this.def.id === 'whale' || this.isBoss ? 'slam' : this.def.id === 'angryFish' ? 'dash-bite' : 'bite';
+  }
+
+  protected playPose(anim: string): void {
+    const key = enemyAssetKey(this.def.id, anim);
+    if (this.gscene.anims.exists(key) && this.anims.currentAnim?.key !== key) this.play(key);
+  }
+
+  get canContactDamage(): boolean { return true; }
+
+  onPlayerContact(): void {
+    if (!this.gscene.anims.exists(enemyAssetKey(this.def.id, this.contactPose))) return;
+    if (this.contactPoseTimer <= 0) this.contactPoseTimer = 250;
   }
 
   /** Default behaviour: swim straight at Shushki. */

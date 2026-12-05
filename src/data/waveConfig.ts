@@ -35,7 +35,8 @@ export const WAVES: WaveConfig[] = [
     id: 4,
     name: 'Here Be Whales',
     spawns: [
-      { kind: 'fish', count: 6 },
+      { kind: 'fish', count: 4 },
+      { kind: 'seaUrchin', count: 2 },
       { kind: 'angryFish', count: 4 },
       { kind: 'whale', count: 1 },
     ],
@@ -45,7 +46,9 @@ export const WAVES: WaveConfig[] = [
     id: 5,
     name: 'Swarm Special',
     spawns: [
-      { kind: 'fish', count: 10 },
+      { kind: 'fish', count: 6 },
+      { kind: 'seaUrchin', count: 2 },
+      { kind: 'seaSnake', count: 2 },
       { kind: 'angryFish', count: 5 },
       { kind: 'pufferFish', count: 3 },
     ],
@@ -55,7 +58,10 @@ export const WAVES: WaveConfig[] = [
     id: 6,
     name: 'Heavy Seas',
     spawns: [
-      { kind: 'fish', count: 8 },
+      { kind: 'fish', count: 3 },
+      { kind: 'seaUrchin', count: 1 },
+      { kind: 'seaSnake', count: 2 },
+      { kind: 'jellyfish', count: 2 },
       { kind: 'angryFish', count: 6 },
       { kind: 'pufferFish', count: 4 },
       { kind: 'whale', count: 2 },

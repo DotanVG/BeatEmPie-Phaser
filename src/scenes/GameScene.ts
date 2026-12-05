@@ -17,6 +17,7 @@ import { EffectsSystem } from '../systems/EffectsSystem';
 import { CombatSystem } from '../systems/CombatSystem';
 import { PieSystem } from '../systems/PieSystem';
 import { EnemySpawner } from '../systems/EnemySpawner';
+import { EnemyHazards } from '../systems/EnemyHazards';
 import { WaveManager } from '../systems/WaveManager';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { InputSystem } from '../systems/InputSystem';
@@ -41,6 +42,7 @@ export class GameScene extends Phaser.Scene {
   combat!: CombatSystem;
   pies!: PieSystem;
   spawner!: EnemySpawner;
+  enemyHazards!: EnemyHazards;
   waves!: WaveManager;
   collisions!: CollisionSystem;
   inputSystem!: InputSystem;
@@ -85,6 +87,7 @@ export class GameScene extends Phaser.Scene {
     this.combat = new CombatSystem(this);
     this.pies = new PieSystem(this);
     this.spawner = new EnemySpawner(this);
+    this.enemyHazards = new EnemyHazards(this);
     this.waves = new WaveManager(this);
 
     this.collisions = new CollisionSystem(this);
@@ -316,6 +319,7 @@ export class GameScene extends Phaser.Scene {
     if (this.gameEnded) return;
 
     this.inputSystem.update();
+    this.enemyHazards.tick(delta);
     this.player.tick(delta);
 
     for (const enemy of this.enemies.getChildren() as unknown as Enemy[]) {
@@ -331,6 +335,7 @@ export class GameScene extends Phaser.Scene {
   private onShutdown(): void {
     this.hud?.destroy();
     this.inputSystem?.dispose();
+    this.enemyHazards?.destroy();
     this.bus?.destroy();
     this.boss = null;
   }

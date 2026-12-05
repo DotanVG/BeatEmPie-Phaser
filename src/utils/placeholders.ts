@@ -1,13 +1,12 @@
 import Phaser from 'phaser';
 import { TEX } from './assetKeys';
+import { ENEMY_SHEETS } from './enemyAnims';
 import { PIE_TYPES } from '../data/pieTypes';
 import { GAME_WIDTH, GAME_HEIGHT, COLORS } from '../game/constants';
 
 /**
- * Generates every non-shipped texture procedurally at load time. Enemy bodies are
- * drawn in white so they can be re-coloured per type via setTint; the boss is
- * drawn pre-coloured. Pies are drawn in their own colour. This guarantees the game
- * always has art even though only the player sprites + music are real assets.
+ * Generates non-shipped textures and fallbacks for failed artwork at load time.
+ * Shipped player, pie and enemy textures are left intact.
  */
 export function generatePlaceholderTextures(scene: Phaser.Scene): void {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -153,21 +152,13 @@ export function generatePlaceholderTextures(scene: Phaser.Scene): void {
   drawStar(g, 24, 24, 5, 22, 10);
   flush(TEX.pickup, 48, 48);
 
-  // ---- Enemies --------------------------------------------------------------
-  drawFish(g, false);
-  flush(TEX.fish, 88, 60);
-
-  drawFish(g, true);
-  flush(TEX.angryFish, 88, 60);
-
-  drawPuffer(g);
-  flush(TEX.pufferFish, 80, 80);
-
-  drawWhale(g, 0xffffff, false);
-  flush(TEX.whale, 240, 140);
-
-  drawWhale(g, 0x8a5ad6, true);
-  flush(TEX.bossWhale, 380, 240);
+  // Generate a single-frame fallback only if a Romi sheet failed to load.
+  for (const sheet of ENEMY_SHEETS) {
+    if (scene.textures.exists(sheet.key)) continue;
+    g.fillStyle(sheet.kind === 'bossWhale' ? 0x8a5ad6 : 0x8fd8e8, 1);
+    g.fillEllipse(sheet.frameW / 2, sheet.frameH / 2, sheet.frameW * 0.55, sheet.frameH * 0.4);
+    flush(sheet.key, sheet.frameW, sheet.frameH);
+  }
 
   // ---- Pies (one texture per pie, in its own colour) -----------------------
   for (const pie of PIE_TYPES) {
@@ -197,95 +188,6 @@ function drawStar(
   }
   g.closePath();
   g.fillPath();
-}
-
-function drawFish(g: Phaser.GameObjects.Graphics, angry: boolean): void {
-  // Tail
-  g.fillStyle(0xffffff, 1);
-  g.beginPath();
-  g.moveTo(6, 14);
-  g.lineTo(6, 46);
-  g.lineTo(30, 30);
-  g.closePath();
-  g.fillPath();
-  // Body
-  g.fillStyle(0xffffff, 1);
-  g.fillEllipse(50, 30, 62, 42);
-  // Fin
-  g.fillStyle(0xe6e6e6, 1);
-  g.fillTriangle(48, 9, 64, 9, 50, 22);
-  // Eye
-  g.fillStyle(0x222233, 1);
-  g.fillCircle(66, 24, 5);
-  if (angry) {
-    g.lineStyle(4, 0x222233, 1);
-    g.beginPath();
-    g.moveTo(58, 14);
-    g.lineTo(72, 20);
-    g.strokePath();
-  }
-}
-
-function drawPuffer(g: Phaser.GameObjects.Graphics): void {
-  // Spikes
-  g.fillStyle(0xe6e6e6, 1);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const bx = 40 + Math.cos(a) * 26;
-    const by = 40 + Math.sin(a) * 26;
-    const tx = 40 + Math.cos(a) * 38;
-    const ty = 40 + Math.sin(a) * 38;
-    const px = 40 + Math.cos(a + 0.18) * 26;
-    const py = 40 + Math.sin(a + 0.18) * 26;
-    g.fillTriangle(bx, by, tx, ty, px, py);
-  }
-  // Body
-  g.fillStyle(0xffffff, 1);
-  g.fillCircle(40, 40, 27);
-  // Eyes
-  g.fillStyle(0x222233, 1);
-  g.fillCircle(50, 34, 5);
-  g.fillCircle(30, 34, 5);
-}
-
-function drawWhale(g: Phaser.GameObjects.Graphics, bodyColor: number, boss: boolean): void {
-  const cx = boss ? 190 : 120;
-  const cy = boss ? 130 : 74;
-  const bw = boss ? 300 : 184;
-  const bh = boss ? 170 : 100;
-  // Tail
-  g.fillStyle(bodyColor, 1);
-  g.beginPath();
-  g.moveTo(cx - bw / 2 - (boss ? 30 : 18), cy - bh / 3);
-  g.lineTo(cx - bw / 2 - (boss ? 30 : 18), cy + bh / 3);
-  g.lineTo(cx - bw / 2 + (boss ? 30 : 24), cy);
-  g.closePath();
-  g.fillPath();
-  // Body
-  g.fillStyle(bodyColor, 1);
-  g.fillEllipse(cx, cy, bw, bh);
-  // Belly
-  g.fillStyle(boss ? 0xb98ae8 : 0xdedede, 1);
-  g.fillEllipse(cx + bw * 0.05, cy + bh * 0.22, bw * 0.7, bh * 0.4);
-  // Eye
-  g.fillStyle(0x222233, 1);
-  g.fillCircle(cx + bw * 0.32, cy - bh * 0.12, boss ? 12 : 7);
-  if (boss) {
-    // Crown
-    g.fillStyle(0xffd166, 1);
-    const crownY = cy - bh / 2 - 6;
-    const cxx = cx + 30;
-    g.beginPath();
-    g.moveTo(cxx - 60, crownY);
-    g.lineTo(cxx - 40, crownY - 40);
-    g.lineTo(cxx - 20, crownY);
-    g.lineTo(cxx, crownY - 50);
-    g.lineTo(cxx + 20, crownY);
-    g.lineTo(cxx + 40, crownY - 40);
-    g.lineTo(cxx + 60, crownY);
-    g.closePath();
-    g.fillPath();
-  }
 }
 
 function drawPie(g: Phaser.GameObjects.Graphics, color: number): void {
