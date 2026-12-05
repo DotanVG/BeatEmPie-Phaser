@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PIE_TYPES } from '../data/pieTypes';
-import { TEX } from '../utils/assetKeys';
+import { TEX, enemyAssetKey } from '../utils/assetKeys';
 
 /**
  * Menu flavour of the sky-drop mechanic. Clicking a menu button summons a random
@@ -58,17 +58,17 @@ export function menuPieDrop(scene: Phaser.Scene, x: number, y: number, onImpact:
 
 /** Blowfish puff: inflates and fades out fast where the player clicked. */
 export function menuPuff(scene: Phaser.Scene, x: number, y: number): void {
-  if (!scene.textures.exists(TEX.pufferFish)) return;
+  const key = enemyAssetKey('pufferFish', 'inflate');
+  if (!scene.textures.exists(key)) return;
   const img = scene.add
-    .image(x, y, TEX.pufferFish)
+    .sprite(x, y, key)
     .setDepth(FX_DEPTH)
-    .setTint(0xc7ff8a)
     .setAlpha(0.85)
-    .setScale(0.45)
+    .setScale(1)
     .setAngle(Phaser.Math.Between(-20, 20));
+  if (scene.anims.exists(key)) img.play(key);
   scene.tweens.add({
     targets: img,
-    scale: 1.4,
     alpha: 0,
     duration: 550,
     ease: 'Cubic.easeOut',

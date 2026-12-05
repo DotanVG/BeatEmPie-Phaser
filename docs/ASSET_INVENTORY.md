@@ -37,17 +37,41 @@ empty placeholders (`.gitkeep`) in the source project.
 
 ## Placeholder assets (generated at runtime)
 
+### Romi enemies (DOT-184 / DOT-185, 2026-12-05)
+
+The Pixo artwork supplied by Dotan from
+`C:\Users\dotan\terminals\local-agents\mario-romi-enemies\assets\romi-enemies`
+is now shipped under `public/assets/sprites/enemies/romi/`. All 43 PNG strips
+are copied byte-for-byte; source `puffer/` is normalized to `pufferFish/`.
+The supplied 43-entry `manifest.json` controls frame dimensions, counts, fps
+and looping. Preview GIFs, individual preview frames and authoring tools are
+not shipped. No additional third-party artwork or license was supplied or fetched.
+Attribution: Romi enemy art / Pixo, supplied by Dotan for BeatEmPie.
+
+| Kind | Body frame | Runtime scale | World body radius | Visible move-art width (approx.) |
+| --- | --- | --- | --- | --- |
+| fish | 171×171 | 1 | 34 | 90 |
+| angryFish | 171×171 | 1 | 38 | 117 |
+| pufferFish | 171×171 | 1 | 46 | 99 |
+| whale | 213×141 | 1.5 | 80 | 252 |
+| bossWhale | 213×159 | 2 | 150 | 336 |
+| seaUrchin | 171×171 | 1.5 | 40 | 95 |
+| seaSnake | 243×135 | 1 | 42 | 147 |
+| jellyfish | 171×171 | 1 | 40 | 75 |
+
+FX retain independent sizes: poison-puff and zone are 183×183; spine is 45×21.
+Art faces right and flips toward motion/the player. Existing pixel-art and
+nearest-neighbor renderer settings apply. The old enemy placeholder keys and
+drawing functions have been removed; missing Romi sheets receive a single-frame
+procedural fallback under their Romi key. Failed sheets do not register animations.
+
 Generated procedurally in [`src/utils/placeholders.ts`](../src/utils/placeholders.ts)
 via Phaser `Graphics.generateTexture()`. They are pixel-styled, clearly stand-in art,
 and keep the game fully playable until bespoke art is dropped in.
 
 | Texture key | Represents | Replacement needed |
 |-------------|-----------|--------------------|
-| `tex-fish` | Small Fish body | Real fish spritesheet |
-| `tex-angry-fish` | Angry Fish (fish + angry brow) | Real spritesheet |
-| `tex-puffer-fish` | Puffer Fish (spiky ball) | Real spritesheet |
-| `tex-whale` | Whale | Real whale art |
-| `tex-boss-whale` | Captain Leviathan (crowned whale) | Real boss art |
+| `romi-<kind>-<anim>` | Enemy sheet fallback | Used only when the corresponding Romi PNG fails |
 | `pie-*` (×10) | Each pie (coloured dome + crust) | ✅ replaced by real art (fallback only) |
 | `tex-shadow` | Drop shadow under player / falling pies | — (optional polish) |
 | `tex-particle`, `tex-spark` | Impact particles | — |

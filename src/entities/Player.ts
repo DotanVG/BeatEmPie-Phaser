@@ -39,6 +39,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private walkFrame = 0;
   private baseScale = 0.82;
   private dead = false;
+  private shockSlowed = false;
   /** Frame-based animation sheets loaded — use real anims instead of pose swaps. */
   private readonly useAnims: boolean;
 
@@ -92,6 +93,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.moveX = x;
     this.moveY = y;
   }
+
+  /** Refreshed only by an overlapping shock zone; consumed by the next player tick. */
+  applyShockSlow(): void { this.shockSlowed = true; }
 
   faceToward(worldX: number): void {
     if (worldX < this.x - 4) this.facing = 'left';
@@ -176,6 +180,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** Driven by GameScene.update so it pauses with the scene. */
   tick(deltaMs: number): void {
+    const moveSpeed = PLAYER.speed * (this.shockSlowed ? 0.6 : 1);
+    this.shockSlowed = false;
     this.dashCooldown.update(deltaMs);
     this.gscene.bus.emit(GameEvents.DASH_COOLDOWN_CHANGED, { progress: this.dashCooldown.progress });
 
@@ -203,7 +209,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     } else {
       const len = Math.hypot(this.moveX, this.moveY);
       if (len > 0) {
-        this.setVelocity((this.moveX / len) * PLAYER.speed, (this.moveY / len) * PLAYER.speed);
+        this.setVelocity((this.moveX / len) * moveSpeed, (this.moveY / len) * moveSpeed);
         // Face the horizontal movement direction (scaled so the touch joystick's fractional
         // values still register through facingFromDelta's ±1 threshold).
         this.facing = facingFromDelta(this.moveX * 100, this.facing);

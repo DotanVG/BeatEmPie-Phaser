@@ -298,7 +298,7 @@ export class MainMenuScene extends Phaser.Scene {
       .setAlpha(0.24)
       .setDepth(DEPTHS.BACKGROUND + 1)
       .setScale(def.scale * 0.9);
-    // Placeholder fish art faces right; flip when swimming left.
+    // Romi enemy art faces right; flip when swimming left.
     image.setFlipX(!fromLeft);
     this.swimmers.push({
       image,
