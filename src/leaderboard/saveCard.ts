@@ -49,6 +49,17 @@ function ensureStyle(): void {
       background: #14123a; padding: 4px; border: 2px solid #ffe08a; border-radius: 12px; }
     #lb-save-corner button { border: 0; background: transparent; padding: 8px 10px; font-size: 14px; }
     #lb-save-corner [data-retry] { color: #ffe08a; text-decoration: underline; }
+    @media (min-width: 1200px) {
+      #lb-save-card { left: 12px; transform: none; width: min(360px, 25vw); }
+    }
+    @media (max-width: 900px), (max-height: 500px) {
+      #lb-save-corner { top: max(12px, env(safe-area-inset-top)); bottom: auto;
+        inset-inline-end: max(88px, env(safe-area-inset-right)); max-width: min(360px, calc(100% - 100px)); }
+    }
+    @media (max-height: 360px) {
+      #lb-save-card[data-compact=true] { padding: 6px 16px; gap: 2px; }
+      #lb-save-open { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; }
+    }
     @keyframes lb-pie-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { #lb-save-corner .lb-spinner { animation: none; } }
   `;
@@ -92,7 +103,7 @@ export function showSaveToast(result: SubmitResult, openBoard: () => void, retry
   live.setAttribute('role', 'status');
   live.textContent = result.message;
   node.append(message, live);
-  if (!result.ok && retry) {
+  if (!result.ok && result.retryable !== false && !result.burnToken && retry) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.retry = '';
@@ -197,6 +208,8 @@ export function mountSaveCard(save: ScoreSave, opts: { pie: string; openBoard: (
     form.hidden = false;
     const fullHeight = form.getBoundingClientRect().height;
     const fits = fullHeight + 16 <= available;
+    // Once shown, keep the card open when rotating into the compact layout.
+    if (fits && !dismissed) opened = true;
     form.dataset.compact = String(!fits);
     form.hidden = dismissed || (!fits && !opened);
     open.hidden = !form.hidden;
@@ -226,12 +239,17 @@ export function mountSaveCard(save: ScoreSave, opts: { pie: string; openBoard: (
   skip.addEventListener('click', () => { dismissed = true; layout(); open.focus(); });
   window.addEventListener('resize', layout);
   window.visualViewport?.addEventListener('resize', layout);
+  // Window resize can precede Phaser FIT. Observe the canvas's final CSS size.
+  const canvas = host().querySelector('canvas');
+  const observer = new ResizeObserver(layout);
+  if (canvas) observer.observe(canvas);
   layout();
   return () => {
     form.remove();
     open.remove();
     window.removeEventListener('resize', layout);
     window.visualViewport?.removeEventListener('resize', layout);
+    observer.disconnect();
     unsubscribe();
   };
 }

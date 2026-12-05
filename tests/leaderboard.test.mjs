@@ -326,8 +326,11 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
   assert.equal(down.ok, false);
   assert.equal(down.message, COPY.offline);
   assert.equal(messageForSubmit(429, 'rate').message, COPY.rate);
-  assert.equal(messageForSubmit(200, undefined, false).message, COPY.savedOutside);
+  assert.equal(messageForSubmit(200).message, COPY.saved);
   assert.equal(messageForSubmit(401, 'token').burnToken, true);
+  for (const [status, error] of [[401, 'token'], [409, 'token'], [400, 'nickname'], [400, 'blocked']]) {
+    assert.equal(messageForSubmit(status, error).retryable, false);
+  }
   assert.equal(messageForSubmit(400, 'elapsed').burnToken, false);
 
   const original = globalThis.fetch;
@@ -348,7 +351,7 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
       return new Response(JSON.stringify({ token: 'run-token' }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     submits += 1;
-    return new Response(JSON.stringify({ ok: true, listed: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
     beginRun();

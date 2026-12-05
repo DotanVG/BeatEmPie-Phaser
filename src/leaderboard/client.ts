@@ -18,6 +18,7 @@ export interface SubmitResult {
   ok: boolean;
   message: string;
   burnToken?: boolean;
+  retryable?: boolean;
   offline?: boolean;
   /** Local retry action for a retained run; never part of server JSON. */
   retry?: () => Promise<SubmitResult>;
@@ -90,7 +91,7 @@ async function retryPendingScore(row: PendingScore, onStart?: () => void): Promi
   const result = await (matches ? submitRun(run, row.nickname) : submitWith(row));
   if (matches) run.save?.accept(result);
   if (result.ok) storePending(pendingScores().filter((entry) => entry.id !== row.id));
-  return result.ok ? result : { ...result, retry: () => retryPendingScore(row, onStart) };
+  return result.ok || result.retryable === false ? result : { ...result, retry: () => retryPendingScore(row, onStart) };
 }
 
 export function currentScoreSave(): ScoreSave | null { return current.save ?? null; }
@@ -198,36 +199,34 @@ export async function submitWith(opts: {
       }),
     });
     let error: string | undefined;
-    let listed: boolean | undefined;
     let acknowledged = false;
     try {
-      const body = (await res.json()) as { error?: unknown; listed?: unknown; ok?: unknown };
+      const body = (await res.json()) as { error?: unknown; ok?: unknown };
       acknowledged = body.ok === true;
       if (typeof body.error === 'string') error = body.error;
-      if (typeof body.listed === 'boolean') listed = body.listed;
     } catch {
       /* non-JSON body */
     }
     if (res.status === 200 && !acknowledged) return { ok: false, message: COPY.offline, offline: true };
-    return messageForSubmit(res.status, error, listed);
+    return messageForSubmit(res.status, error);
   } catch {
     return { ok: false, message: COPY.offline, offline: true };
   }
 }
 
-export function messageForSubmit(status: number, error?: string, listed?: boolean): SubmitResult {
+export function messageForSubmit(status: number, error?: string): SubmitResult {
   if (status === 200) {
-    return { ok: true, message: listed === false ? COPY.savedOutside : COPY.saved, burnToken: true };
+    return { ok: true, message: COPY.saved, burnToken: true };
   }
   if (status === 429) return { ok: false, message: COPY.rate };
   if (status === 400 && (error === 'length' || error === 'chars')) {
-    return { ok: false, message: COPY.nickChars };
+    return { ok: false, message: COPY.nickChars, retryable: false };
   }
   if (status === 400 && (error === 'nickname' || error === 'blocked')) {
-    return { ok: false, message: COPY.nickBlocked };
+    return { ok: false, message: COPY.nickBlocked, retryable: false };
   }
   if (status === 400 || status === 401 || status === 409) {
-    return { ok: false, message: COPY.rejected, burnToken: status !== 400 };
+    return { ok: false, message: COPY.rejected, burnToken: status !== 400, retryable: false };
   }
   return { ok: false, message: COPY.offline, offline: true };
 }
