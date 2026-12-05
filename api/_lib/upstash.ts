@@ -32,6 +32,19 @@ function asString(value: unknown): string | null {
   return null;
 }
 
+/** Raw clients return an array; deserializing clients return a field map. */
+export async function readHashFields(
+  db: { hmget(key: string, ...fields: string[]): Promise<unknown> },
+  key: string,
+  fields: string[],
+): Promise<(string | null)[]> {
+  if (!fields.length) return [];
+  const values = await db.hmget(key, ...fields);
+  return fields.map((field, i) => asString(
+    Array.isArray(values) ? values[i] : (values as Record<string, unknown> | null)?.[field],
+  ));
+}
+
 export function upstashStore(): LbStore {
   const db = redis();
   return {
@@ -60,9 +73,7 @@ export function upstashStore(): LbStore {
       await db.hset(key, { [field]: value });
     },
     async hmget(key, fields) {
-      if (!fields.length) return [];
-      const values = await db.hmget<Record<string, unknown>>(key, ...fields);
-      return fields.map((field) => asString(values?.[field]));
+      return readHashFields(db, key, fields);
     },
     async zrangeWithScores(key, start, stop) {
       const flat = await db.zrange<(string | number)[]>(key, start, stop, { rev: true, withScores: true });
