@@ -11,7 +11,6 @@ import {
   rejectScore,
 } from '../src/leaderboard/rules.ts';
 import { COPY, beginRun, currentRunToken, messageForSubmit, ownBestIndex, rememberFinishedRun, submitNickname, submitWith } from '../src/leaderboard/client.ts';
-import { nicknameBarShift } from '../src/leaderboard/barPlace.ts';
 import { MemoryStore } from '../api/_lib/memory.ts';
 import { keyPrefix } from '../api/_lib/prefix.ts';
 import { deriveSigningSecret, readToken, signToken } from '../api/_lib/token.ts';
@@ -122,8 +121,8 @@ test('key prefix is prod only in production and keeps preview off that board', a
   assert.deepEqual(await scores('preview:'), [100]);
   assert.deepEqual(await scores('prod:'), [500]);
   assert.equal(await store.pttl('lb:all'), -2);
-  assert.equal(await store.pttl('preview:lb:all'), -1);
-  assert.equal(await store.pttl('prod:lb:all'), -1);
+  assert.equal(await store.pttl('preview:lb:all:best'), -1);
+  assert.equal(await store.pttl('prod:lb:all:best'), -1);
 });
 
 test('iso week keys use the UTC week-year', () => {
@@ -161,7 +160,7 @@ test('forged, missing and reused tokens are rejected', async () => {
   const ok = await game.submit(started.token);
   assert.equal(ok.status, 200);
   assert.equal(ok.body.ok, true);
-  assert.equal(ok.body.listed, true);
+  assert.deepEqual(ok.body, { ok: true });
   const reuse = await game.submit(started.token);
   assert.equal(reuse.status, 409);
   assert.equal(reuse.body.error, 'used');
@@ -270,7 +269,7 @@ test('boards keep the top 50 for the ISO week and all-time', async () => {
     const started = await game.start({ ip: `203.0.113.${60 + score}` });
     assert.equal(started.status, 200);
     game.advance(20_000);
-    const saved = await game.submit(started.token, { score, nickname: 'Pie' }, { ip: `198.51.100.${score}` });
+    const saved = await game.submit(started.token, { score, nickname: `Pie${score}` }, { ip: `198.51.100.${score}` });
     assert.equal(saved.status, 200, `score ${score}`);
   }
   const all = await game.board('all');
@@ -282,10 +281,10 @@ test('boards keep the top 50 for the ISO week and all-time', async () => {
   assert.equal(week.body.range, 'week');
   assert.equal(week.body.week, '2026-W01');
   assert.equal(week.body.entries.length, 50);
-  const weekTtl = await game.store.pttl('preview:lb:week:2026-W01');
+  const weekTtl = await game.store.pttl('preview:lb:week:2026-W01:best');
   assert.ok(weekTtl > 14 * 86_400_000 && weekTtl <= 15 * 86_400_000);
   assert.equal(await game.store.pttl('lb:week:2026-W01'), -2);
-  assert.equal(await game.store.pttl('preview:lb:all'), -1);
+  assert.equal(await game.store.pttl('preview:lb:all:best'), -1);
   assert.equal(await game.store.pttl('lb:all'), -2);
   const bad = await game.board('nope');
   assert.equal(bad.status, 400);
@@ -327,8 +326,11 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
   assert.equal(down.ok, false);
   assert.equal(down.message, COPY.offline);
   assert.equal(messageForSubmit(429, 'rate').message, COPY.rate);
-  assert.equal(messageForSubmit(200, undefined, false).message, COPY.savedOutside);
+  assert.equal(messageForSubmit(200).message, COPY.saved);
   assert.equal(messageForSubmit(401, 'token').burnToken, true);
+  for (const [status, error] of [[401, 'token'], [409, 'token'], [400, 'nickname'], [400, 'blocked']]) {
+    assert.equal(messageForSubmit(status, error).retryable, false);
+  }
   assert.equal(messageForSubmit(400, 'elapsed').burnToken, false);
 
   const original = globalThis.fetch;
@@ -349,7 +351,7 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
       return new Response(JSON.stringify({ token: 'run-token' }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     submits += 1;
-    return new Response(JSON.stringify({ ok: true, listed: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
     beginRun();
@@ -363,18 +365,6 @@ test('client stays quiet when the API is down or the nickname is rejected', asyn
   } finally {
     globalThis.fetch = original;
   }
-});
-
-test('nickname bar moves beside a compact consent box and above a centered one', () => {
-  const host = { left: 0, right: 844, top: 0, bottom: 390 };
-  const compact = { left: 8, right: 300, top: 250, bottom: 382 };
-  const beside = nicknameBarShift(host, compact);
-  assert.equal(beside.left, 308);
-  assert.equal(beside.width, 844 - 300 - 8 - 8);
-  assert.equal(nicknameBarShift(host, null), null);
-  const centered = { left: 400, right: 900, top: 1000, bottom: 1060 };
-  const tall = { left: 0, right: 1440, top: 0, bottom: 1080 };
-  assert.deepEqual(nicknameBarShift(tall, centered), { bottom: 1080 - 1000 + 8 });
 });
 
 test('a tied personal best highlights one row', () => {

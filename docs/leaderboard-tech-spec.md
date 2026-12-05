@@ -24,7 +24,7 @@ Same-origin only. No CORS headers and no cookies. Route files live in `api/`. Sh
 
 Submit body: `token`, `nickname`, `score`, `victory`, `version`. Elapsed is not accepted from the client. A client field named `elapsed` is ignored.
 
-Success: `{ "ok": true, "listed": true }`. `listed` is false when the score was valid but did not stay in either top 50.
+Success: `{ "ok": true }`. Rank and listing are fetched after acknowledgement, so board reads never delay a submit. The request and error JSON are unchanged. An optional `nickname` query on the all-time board adds `best: number | null` for a post-ack personal-best lookup, including names outside the top 50. Ordinary board responses are unchanged.
 
 Errors: `{ "error": "<code>" }` with 400 (body, nickname, length, chars, score, elapsed, victory, rate, version, range), 401 (`token`), 409 (`used`), 429 (`rate`, `Retry-After: 60`), 503 (`unavailable`).
 
@@ -47,12 +47,14 @@ Elapsed is server time from token issue to submit. These limits block absurd sco
 
 ## Boards
 
-Each accepted submit is its own entry. Redis sorted sets, under the same `prod:` or `preview:` prefix as the run token:
+Each normalized nickname has one current best in each Redis sorted set, under the same `prod:` or `preview:` prefix as the run token:
 
-- `<prefix>lb:all` — no TTL, trimmed to 50 highest
-- `<prefix>lb:week:<ISO week>` — for example `preview:lb:week:2026-W01`, TTL 15 days from the latest submit, trimmed to 50
+- `<prefix>lb:all:best` — no TTL
+- `<prefix>lb:week:<ISO week>:best` — for example `preview:lb:week:2026-W01:best`, TTL 15 days from the latest submit
 
-The member is JSON: nickname, score, victory, `elapsedMs`, game version, server timestamp, plus a random `id` so two equal rows do not collapse. The id is not returned. Nothing else is stored. No mode field: there is one campaign.
+The stable member is `n:<trimmed NFKC lowercase nickname>`. A single `ZADD GT` per board keeps the best score without a read-modify-write. Score-addressed metadata lives in `<board>:entries`, a Redis hash keyed by member and score, and preserves nickname spelling, victory, `elapsedMs`, game version, timestamp and internal id. Its weekly TTL refreshes together with the weekly index. Metadata is written before the index; lower/concurrent submissions cannot replace higher-score metadata. Index members are retained outside the top 50 so an unlisted personal best is also preserved. The response still contains only the top 50.
+
+Existing JSON members in `lb:all` / `lb:week:<ISO week>` remain readable without an administrative rewrite. The reader combines up to 50 legacy rows with up to 50 current bests, then deduplicates by normalized nickname and highest score. Separate indexes keep every legacy personal best available for the optional nickname lookup even if it falls outside the current top 50. No legacy row is deleted, and the legacy weekly TTL still refreshes on submit. Metadata contains a record per submitted nickname/score pair; growth may warrant compaction if leaderboard usage grows.
 
 ## Rate limit and IP
 
@@ -72,9 +74,11 @@ Removal is manual: delete the sorted-set member in Upstash. There is no admin ro
 
 ## Client
 
-`GameScene.create` calls `POST /api/run/start` and continues either way. After `CombatSystem.finalize()` in `endGame`, the final score and victory flag are remembered. Victory and game over show a nickname field, Save, and Board. The main menu opens the same board. All-time and this week are tabs. The row that matches the saved nickname and its best listed score is marked `you`. "Your best" is the on-device high score.
+`GameScene.create` calls `POST /api/run/start` and continues either way. After `CombatSystem.finalize()` in `endGame`, the final score and victory flag are remembered. Positive-score results show a pie-style nickname card with Save and Not now. Short screens offer a Save score button first, then a compact card clear of navigation. Validation stays inside the card; a valid Save closes it synchronously and shows a 28px corner spinner while the request runs. Result scenes remain visible in portrait; gameplay keeps its rotation prompt and pause behavior. Save requests outlive scene navigation and retain their own run snapshot.
 
-Requests use `/api/...` on the page origin. The itch.io page loads `https://beat-em-pie.vercel.app/`, so the iframe is same-origin with the API. A failed start, a 503, or a network error shows "Leaderboard is offline. Your score stays on this device." Menus and play are not blocked. After a save, the board is refetched with a cache-busting query so the 10 second CDN cache does not hide the new row.
+Acknowledgement shows a three-second corner toast. Fresh board reads refine it to rank, unchanged personal best or not in the top 50; a failed follow-up read leaves the confirmed generic saved message. Tapping the toast opens the existing board, and errors have a one-tap Retry. Offline scores are stored in `beatempie.pending-scores.v1` and each gets one automatic attempt on a subsequent board open. A run whose start token could not be obtained remains local; a new token is never minted at save time. The main menu opens the same board. All-time and this week are tabs. The row that matches the saved nickname and its best listed score is marked `you`. "Your best" is the on-device high score.
+
+Requests use `/api/...` on the page origin. The itch.io page loads `https://beat-em-pie.vercel.app/`, so the iframe is same-origin with the API. A failed start, a 503, or a network error shows "Leaderboard is offline. Your score stays on this device." Menus and play are not blocked. After a save, the board is refetched with a cache-busting query so the 10 second CDN cache does not hide the new row. English remains active because the game has no language setting or Hebrew UI; the agreed English/Hebrew save strings live together in `copy.ts`.
 
 `npm run dev` does not serve `/api`. The board reports offline locally; production on Vercel serves the functions.
 
