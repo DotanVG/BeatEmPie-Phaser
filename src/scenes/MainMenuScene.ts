@@ -251,7 +251,7 @@ export class MainMenuScene extends Phaser.Scene {
     });
   }
 
-  /** Up to 5 translucent enemies swim across the menu; a floater hit whacks them away. */
+  /** Up to 8 translucent enemies swim across the menu; a floater hit whacks them away. */
   private updateSwimmers(time: number, dt: number): void {
     for (let i = this.swimmers.length - 1; i >= 0; i--) {
       const s = this.swimmers[i];
@@ -290,8 +290,10 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   private spawnSwimmer(): void {
-    if (this.swimmers.length >= 5) return;
-    const kinds: EnemyKind[] = ['fish', 'fish', 'angryFish', 'pufferFish', 'whale'];
+    if (this.swimmers.length >= 8) return;
+    const kinds: EnemyKind[] = [
+      'fish', 'angryFish', 'pufferFish', 'whale', 'bossWhale', 'seaUrchin', 'seaSnake', 'jellyfish',
+    ];
     const def = ENEMY_TYPES[Phaser.Utils.Array.GetRandom(kinds)];
     const fromLeft = Math.random() < 0.5;
     const y = Phaser.Math.Between(120, GAME_HEIGHT - 140);
