@@ -49,5 +49,3 @@ graphify-out/
 .agents/skills/*
 !.agents/skills/graphify/
 !.agents/skills/graphify/**
-
-.vercel

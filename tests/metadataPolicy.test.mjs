@@ -82,8 +82,6 @@ test('CSP preserves existing iframe ancestors and allows itch web and desktop em
     for (const source of [
     'https://dotanv.vercel.app',
     'https://dotanv-git-staging-dotanvgs-projects.vercel.app',
-    'https://dotanv-git-shraga-man-cave-3d-dotanvgs-projects.vercel.app',
-    'https://dotanv-git-codex-arcade-embed-all-dotanvgs-projects.vercel.app',
       "'self'", 'https://*.itch.io', 'https://itch.io', 'https://html-classic.itch.zone',
       'https://html.itch.zone', 'https://*.itch.zone', 'https://*.hwcdn.net', 'itch-cave:', 'https://kamario.games', 'https://*.kamario.games',
     ]) {
