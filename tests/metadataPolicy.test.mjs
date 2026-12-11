@@ -20,12 +20,14 @@ test('VideoGame JSON-LD agrees with page metadata and published game facts', () 
   assert.ok(existsSync(new URL('../public/landing-gameplay.webp', import.meta.url)));
   assert.deepEqual(game.author, {
     '@type': 'Person',
+    '@id': 'https://dotanv.vercel.app/#person',
     name: 'Dotan Veretzky',
     description: 'Software engineer, game developer, web and AI developer',
     url: 'https://dotanv.vercel.app',
     sameAs: [
       'https://www.linkedin.com/in/dotan-v/',
       'https://github.com/DotanVG',
+      'https://dotanv.itch.io/',
     ],
   });
   assert.equal(game.gamePlatform, 'Web browser');
@@ -33,7 +35,7 @@ test('VideoGame JSON-LD agrees with page metadata and published game facts', () 
   assert.equal(game.operatingSystem, 'Any');
   assert.equal(game.browserRequirements, 'Requires JavaScript and HTML5 canvas');
   assert.ok(!('aggregateRating' in game) && !('review' in game) && !('rating' in game));
-  for (const url of [game.url, game.image, game.author.url, game.sameAs, game.offers.availability]) {
+  for (const url of [game.url, game.image, game.author.url, ...game.sameAs, game.offers.availability]) {
     assert.equal(new URL(url).protocol, 'https:');
   }
   assert.deepEqual(game.genre, ['Arcade', "Beat 'em up"]);
@@ -41,8 +43,8 @@ test('VideoGame JSON-LD agrees with page metadata and published game facts', () 
     '@type': 'Offer', price: 0, priceCurrency: 'USD', availability: 'https://schema.org/InStock',
   });
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  assert.equal(game.sameAs, 'https://dotanv.itch.io/beatempie');
-  assert.ok(readme.includes(game.sameAs));
+  assert.deepEqual(game.sameAs, ['https://dotanv.itch.io/beatempie', 'https://github.com/DotanVG/BeatEmPie-Phaser']);
+  assert.ok(readme.includes(game.sameAs[0]));
 });
 
 test('social metadata and discovery files consistently describe the production game', () => {
