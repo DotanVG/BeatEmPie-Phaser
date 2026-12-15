@@ -8,6 +8,20 @@ Built with **Phaser 4 + TypeScript + Vite**. Runs in any modern browser, no inst
 
 ---
 
+## ❓ FAQ
+
+**What is BeatEmPie?**
+A 2D arcade beat 'em up you play in the browser. Shushki drops magical pies from the sky on waves of fish and whales.
+
+**How do you win?**
+Survive seven waves using ten pies, each with its own power, and defeat the boss, Captain Leviathan.
+
+**Do I need to install anything?**
+No. It runs in any modern browser, on desktop or on a phone held in landscape with an on-screen joystick and buttons.
+
+**Who made it?**
+[Dotan Veretzky](https://dotanv.vercel.app) (programming, design, project management), with Romi (art) and Noam (music and sound).
+
 ## 🎮 Gameplay
 
 Pies are **sky-drop attacks**, not thrown projectiles. Pick a pie, aim at the ground (or auto-target the nearest foe), and a warning marker appears where it will land. A moment later the pie plummets from above and **slams down**, applying damage and its special effect. Read the battlefield, combo your pies, and keep Shushki alive across seven escalating waves.

@@ -1,17 +1,7 @@
-(() => {
-  if (location.hostname !== 'beat-em-pie.vercel.app') return;
-
-  const measurementId = 'G-FXJYWQ9X7C';
-  window.dataLayer = window.dataLayer || [];
-  function gtag() { window.dataLayer.push(arguments); }
-  gtag('js', new Date());
-  gtag('config', measurementId, {
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-  });
-
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
-  document.head.appendChild(script);
-})();
+// Per-site settings for the shared cookie consent snippet (public/consent.js).
+// GA4 loads only after the visitor presses Accept, and only on production.
+window.dvConsentConfig = {
+  gaId: 'G-FXJYWQ9X7C',
+  hosts: ['beat-em-pie.vercel.app'],
+  privacyUrl: 'https://dotanv.vercel.app/privacy',
+};

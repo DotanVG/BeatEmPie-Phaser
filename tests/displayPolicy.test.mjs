@@ -454,3 +454,49 @@ test('portrait gate follows gameplay activation and audio unlock without a resiz
     });
   }
 });
+
+test('portrait result screens remove the rotate prompt and the menu restores it', async (t) => {
+  const install = await loadOrientationGate();
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let refresh;
+  const viewport = Object.assign(createListenerTarget(), {
+    innerWidth: 375, innerHeight: 667,
+    matchMedia: () => Object.assign(createListenerTarget(), { matches: true }), screen: {},
+    setTimeout: (callback) => { refresh = callback; return 1; }, clearTimeout() {},
+  });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: viewport });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: Object.assign(createListenerTarget(), {
+    documentElement: { dataset: {}, style: { setProperty() {} } },
+  }) });
+  t.after(() => {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow); else delete globalThis.window;
+    if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument); else delete globalThis.document;
+  });
+  const scenes = ['VictoryScene', 'GameOverScene', 'MainMenuScene'].map((key) => ({ scene: { key }, events: new EventEmitter() }));
+  const gameplay = { events: new EventEmitter() };
+  let active = 'MainMenuScene';
+  let rotate = false;
+  const game = {
+    events: new EventEmitter(),
+    scene: {
+      isBooted: true, getScene: () => gameplay, getScenes: () => scenes,
+      isActive: (key) => key === 'RotateScene' ? rotate : key === active,
+      isPaused: () => false,
+      stop: () => { rotate = false; },
+      systemScene: { scene: { launch: () => { rotate = true; } } },
+    },
+    sound: Object.assign(new EventEmitter(), { locked: true }),
+    scale: { updateBounds() {}, refresh() {} },
+  };
+  install(game); refresh();
+  assert.equal(rotate, true);
+  for (const scene of scenes.slice(0, 2)) {
+    active = scene.scene.key;
+    scene.events.emit('create');
+    assert.equal(rotate, false, active);
+    active = 'MainMenuScene';
+    scenes[2].events.emit('create');
+    assert.equal(rotate, true);
+  }
+});

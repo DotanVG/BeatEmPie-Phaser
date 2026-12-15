@@ -54,6 +54,11 @@ export function installOrientationGate(game: Phaser.Game): void {
   };
 
   const onEnterPortrait = (): void => {
+    // Results must keep Save / Play Again / Menu visible and usable in portrait.
+    if (game.scene.isActive?.('VictoryScene') || game.scene.isActive?.('GameOverScene')) {
+      game.scene.stop?.('RotateScene');
+      return;
+    }
     // Launch the Phaser rotate-gate scene (replaces the old DOM #rotate-gate overlay).
     // Optional chains guard against test mocks that omit run/stop on their scene stub.
     if (!game.scene.isActive?.('RotateScene')) {
@@ -120,6 +125,11 @@ export function installOrientationGate(game: Phaser.Game): void {
     gs.events.on('create', syncActiveScene);
     gs.events.on('resume', syncActiveScene);
     gs.events.on('wake', syncActiveScene);
+    for (const scene of game.scene.getScenes?.(false) ?? []) {
+      if (['VictoryScene', 'GameOverScene', 'MainMenuScene'].includes(scene.scene.key)) {
+        scene.events.on('create', syncActiveScene);
+      }
+    }
     game.sound.on('unlocked', syncActiveScene);
   };
   if (game.scene.isBooted) watchGameScene();

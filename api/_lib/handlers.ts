@@ -42,11 +42,12 @@ async function allow(store: LbStore, key: string, limit: number): Promise<boolea
   return count <= limit;
 }
 
-async function keepTop(store: LbStore, key: string): Promise<void> {
-  const count = await store.zcard(key);
-  if (count > LIMITS.boardSize) {
-    await store.zremrangebyrank(key, 0, count - LIMITS.boardSize - 1);
-  }
+function normalized(nickname: string): string {
+  return nickname.trim().normalize('NFKC').toLowerCase();
+}
+
+function entryField(member: string, score: number): string {
+  return `${member}:${score}`;
 }
 
 function parseStored(raw: string): StoredEntry | null {
@@ -63,13 +64,24 @@ function parseStored(raw: string): StoredEntry | null {
 }
 
 async function readBoard(store: LbStore, key: string): Promise<StoredEntry[]> {
-  const rows = await store.zrange(key, 0, LIMITS.boardSize - 1);
-  const entries: StoredEntry[] = [];
-  for (const row of rows) {
-    const parsed = parseStored(row);
-    if (parsed) entries.push(parsed);
+  // The old set stays bounded at 50. Keep it separate so even an unlisted legacy
+  // personal best remains readable without scanning an unbounded current index.
+  const [legacy, current] = await Promise.all([
+    store.zrangeWithScores(key, 0, LIMITS.boardSize - 1),
+    store.zrangeWithScores(`${key}:best`, 0, LIMITS.boardSize - 1),
+  ]);
+  const details = await store.hmget(`${key}:entries`, current.map((row) => entryField(row.member, row.score)));
+  const entries = legacy.map((row) => parseStored(row.member)).filter((row) => row != null);
+  details.forEach((raw) => {
+    const entry = raw ? parseStored(raw) : null;
+    if (entry) entries.push(entry);
+  });
+  const best = new Map<string, StoredEntry>();
+  for (const entry of entries.sort((a, b) => b.score - a.score || a.at - b.at)) {
+    const nick = normalized(entry.nickname);
+    if (!best.has(nick)) best.set(nick, entry);
   }
-  return entries;
+  return [...best.values()];
 }
 
 function publicEntry(entry: StoredEntry, rank: number) {
@@ -159,36 +171,51 @@ export async function handleSubmit(request: Request, deps: HandlerDeps): Promise
     version: body.version,
     at: now,
   };
-  const member = JSON.stringify(entry);
+  const member = `n:${normalized(nickname)}`;
   const week = weekKey(deps, now);
   const allTimeKey = key(deps, 'lb:all');
-  await deps.store.zadd(allTimeKey, entry.score, member);
-  await deps.store.zadd(week, entry.score, member);
-  await deps.store.expire(week, LIMITS.weekTtlSeconds);
-  await keepTop(deps.store, allTimeKey);
-  await keepTop(deps.store, week);
-
-  const [allTime, weekly] = await Promise.all([
-    readBoard(deps.store, allTimeKey),
-    readBoard(deps.store, week),
-  ]);
-  const listed = allTime.some((row) => row.id === entry.id) || weekly.some((row) => row.id === entry.id);
-  return json(200, { ok: true, listed });
+  try {
+    await Promise.all([allTimeKey, week].map(async (board) => {
+      // Score-addressed metadata cannot be overwritten by a slower, lower submit.
+      // Write it first so index readers never observe an incomplete row, even on retry.
+      await deps.store.hset(`${board}:entries`, entryField(member, entry.score), JSON.stringify(entry));
+      await deps.store.zadd(`${board}:best`, entry.score, member, { gt: true });
+    }));
+    await Promise.all([
+      deps.store.expire(week, LIMITS.weekTtlSeconds),
+      deps.store.expire(`${week}:best`, LIMITS.weekTtlSeconds),
+      deps.store.expire(`${week}:entries`, LIMITS.weekTtlSeconds),
+    ]);
+  } catch (error) {
+    // Keep this run retryable if storage fails after GETDEL, including partial writes.
+    await deps.store.set(runKey, stored, Math.max(1, LIMITS.runTtlSeconds - Math.floor(elapsedMs / 1000)));
+    throw error;
+  }
+  // Rank/listed are read by the client after acknowledgement, never on this path.
+  return json(200, { ok: true });
 }
 
 export async function handleBoard(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'GET') return json(405, { error: 'method' }, { allow: 'GET' });
-  const range = new URL(request.url).searchParams.get('range') ?? 'all';
+  const params = new URL(request.url).searchParams;
+  const range = params.get('range') ?? 'all';
   if (range !== 'all' && range !== 'week') return json(400, { error: 'range' });
+  const nickname = params.get('nickname');
+  if (nickname != null && nicknameProblem(nickname)) return json(400, { error: 'nickname' });
   const now = deps.now();
   const boardKey = range === 'week' ? weekKey(deps, now) : key(deps, 'lb:all');
   const entries = await readBoard(deps.store, boardKey);
+  // Optional post-ack lookup also distinguishes a personal best outside the top 50.
+  const ownScore = nickname == null ? null : await deps.store.zscore(`${boardKey}:best`, `n:${normalized(nickname)}`);
+  const ownEntry = nickname == null ? null : entries.find((entry) => normalized(entry.nickname) === normalized(nickname));
+  const best = ownScore == null && !ownEntry ? null : Math.max(ownScore ?? 0, ownEntry?.score ?? 0);
   return json(
     200,
     {
       range,
+      ...(nickname == null ? {} : { best }),
       ...(range === 'week' ? { week: isoWeekKey(now) } : {}),
-      entries: entries.map((entry, index) => publicEntry(entry, index + 1)),
+      entries: entries.slice(0, LIMITS.boardSize).map((entry, index) => publicEntry(entry, index + 1)),
     },
     { 'cache-control': 'public, s-maxage=10, max-age=10' },
   );
