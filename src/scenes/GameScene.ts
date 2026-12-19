@@ -21,6 +21,7 @@ import { EnemyHazards } from '../systems/EnemyHazards';
 import { WaveManager } from '../systems/WaveManager';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { InputSystem } from '../systems/InputSystem';
+import { usingCabinet } from '../game/cabinetInput';
 import { Hud } from '../ui/Hud';
 import { TouchControls } from '../ui/TouchControls';
 import type { CursorScene } from './CursorScene';
@@ -93,10 +94,11 @@ export class GameScene extends Phaser.Scene {
     this.collisions = new CollisionSystem(this);
     this.collisions.setup();
 
+    this.touch = undefined;
     this.inputSystem = new InputSystem(this);
     this.inputSystem.setup();
 
-    if (this.sys.game.device.input.touch) {
+    if (!usingCabinet() && this.sys.game.device.input.touch) {
       this.input.addPointer(2);
       this.touch = new TouchControls(this);
     }
