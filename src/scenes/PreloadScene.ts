@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, COLORS } from '../game/constants';
-import { PLAYER_IMAGES, PLAYER_SHEETS, PLAYER_FRAME, PIE_IMAGES, SFX_FILES, TEX, ANIM } from '../utils/assetKeys';
+import { PLAYER_IMAGES, PLAYER_SHEETS, PLAYER_FRAME, PIE_IMAGES, SFX_FILES, MUSIC_FILES, TEX, ANIM } from '../utils/assetKeys';
 import { generatePlaceholderTextures } from '../utils/placeholders';
 import { registerPlayerAnims } from '../utils/playerAnims';
+import { usingCabinet } from '../game/cabinetInput';
 import { loadEnemySheets, registerEnemyAnims } from '../utils/enemyAnims';
 
 /**
@@ -45,7 +46,8 @@ export class PreloadScene extends Phaser.Scene {
       registerEnemyAnims(this);
       // Launch the persistent cursor overlay exactly once; it outlives scene changes.
       this.scene.launch('CursorScene');
-      this.scene.start('MainMenuScene');
+      if (usingCabinet()) this.scene.start('GameScene');
+      else this.scene.start('MainMenuScene');
     });
   }
 
