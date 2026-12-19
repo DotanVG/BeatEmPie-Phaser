@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { GameScene } from '../scenes/GameScene';
 import { ARENA, DEPTHS } from '../game/constants';
+import { BEAT_ARCADE, readCabinet, usingCabinet } from '../game/cabinetInput';
 
 const KC = Phaser.Input.Keyboard.KeyCodes;
 
@@ -65,7 +66,15 @@ export class InputSystem {
       mx = touch.x;
       my = touch.y;
     }
+    const cabinet = readCabinet();
+    if (cabinet.x !== 0 || cabinet.y !== 0) {
+      mx = cabinet.x;
+      my = cabinet.y;
+    }
     player.setMoveDirection(mx, my);
+    if (cabinet.pressed & BEAT_ARCADE.dash) player.tryDash();
+    if (cabinet.pressed & BEAT_ARCADE.primary) pies.dropAuto();
+    if (cabinet.pressed & BEAT_ARCADE.cycle) pies.cyclePie(1);
 
     if (!this.keys) {
       this.updateReticle();
@@ -87,7 +96,7 @@ export class InputSystem {
     }
 
     // Face the cursor whenever standing still (any height) — the "FreeCell" turn-to-aim feel.
-    if (mx === 0 && my === 0) {
+    if (mx === 0 && my === 0 && !(usingCabinet() && !this.scene.input.mousePointer.active)) {
       player.faceToward(this.scene.input.activePointer.worldX);
     }
 
