@@ -21,6 +21,10 @@ test('page boots Phaser automatically into its existing loader and menu without 
   let boot;
   vm.runInNewContext(source, {
     location: { hostname: 'localhost' }, gameConfig: config,
+    document: {
+      createElement() { return { addEventListener(type, callback) { this[type] = callback; } }; },
+      head: { appendChild(script) { calls.push(script.src); script.load?.(); } },
+    },
     setTimeout(callback) { boot = callback; },
     Phaser: { Game: class { constructor(value) { assert.equal(value, config); calls.push('game'); return game; } } },
     installOrientationGate(value) { assert.equal(value, game); calls.push('orientation'); },
@@ -30,9 +34,25 @@ test('page boots Phaser automatically into its existing loader and menu without 
   });
   assert.equal(typeof boot, 'function');
   boot();
-  assert.deepEqual(calls, ['cabinet-check', 'game', 'orientation', 'fullscreen']);
+  assert.deepEqual(calls, ['cabinet-check', '/analytics.js', '/consent.js', 'game', 'orientation', 'fullscreen']);
   assert.match(read('src/scenes/PreloadScene.ts'), /this\.scene\.start\('MainMenuScene'\)/);
   assert.doesNotMatch(read('src/scenes/MainMenuScene.ts'), /connectLanding|enterGameplay/);
+});
+
+test('trusted cabinet does not invoke production analytics or load consent code', () => {
+  assert.doesNotMatch(html, /src="\/(?:analytics|consent)[.]js"/);
+  const source = ts.transpileModule(read('src/game/main.ts'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ES2020 },
+  }).outputText.replace(/^import .*;\r?\n/gm, '').replace('import.meta.env.DEV', 'false');
+  const forbidden = () => assert.fail('optional script or analytics invoked in cabinet');
+  let installed = false;
+  vm.runInNewContext(source, {
+    location: { hostname: 'beat-em-pie.vercel.app' },
+    document: { createElement: forbidden }, inject: forbidden, injectSpeedInsights: forbidden,
+    installCabinet() { installed = true; }, usingCabinet: () => installed,
+    setTimeout() {},
+  });
+  assert.equal(installed, true);
 });
 
 test('semantic game information is static, clipped, and cannot take pointer or keyboard input', () => {

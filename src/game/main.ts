@@ -6,7 +6,22 @@ import { installFullscreenButton } from './fullscreen';
 import { installOrientationGate } from './orientation';
 import { fitCabinetViewport, installCabinet, usingCabinet } from './cabinetInput';
 
-if (location.hostname === 'beat-em-pie.vercel.app') {
+// Decide which entry path applies before any optional script can read old consent.
+installCabinet();
+if (!usingCabinet()) {
+  const analyticsConfig = document.createElement('script');
+  analyticsConfig.src = '/analytics.js';
+  const loadConsent = () => {
+    const consent = document.createElement('script');
+    consent.src = '/consent.js';
+    document.head.appendChild(consent);
+  };
+  analyticsConfig.addEventListener('load', loadConsent, { once: true });
+  analyticsConfig.addEventListener('error', loadConsent, { once: true });
+  document.head.appendChild(analyticsConfig);
+}
+
+if (!usingCabinet() && location.hostname === 'beat-em-pie.vercel.app') {
   const beforeSend = <T extends { url: string }>(event: T): T => ({
     ...event, url: location.origin + location.pathname,
   });
@@ -19,8 +34,6 @@ if (location.hostname === 'beat-em-pie.vercel.app') {
  * Deferred to its own task so evaluating the bundle and booting Phaser (renderer init)
  * aren't one long main-thread block on mobile; the HTML loader stays painted meanwhile.
  */
-installCabinet();
-
 setTimeout(() => {
   const game = new Phaser.Game(gameConfig);
   game.scale.updateBounds();
