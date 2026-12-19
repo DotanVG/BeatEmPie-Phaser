@@ -6,7 +6,7 @@ const { chromium } = await import(arg && /^[A-Z]:[\\/]/i.test(arg) ? pathToFileU
 const browser = await chromium.launch({ headless: true, executablePath: process.argv[3], args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const base = process.argv[4] ?? 'http://127.0.0.1:4213';
 const errors = [];
-const gameOrigin = 'https://beat-em-pie-git-staging-dotanvgs-projects.vercel.app';
+const gameOrigin = 'https://beat-em-pie.vercel.app';
 const stages = [
   { host: 'https://dotanv-git-staging-dotanvgs-projects.vercel.app', width: 844, height: 390 },
   { host: 'https://dotanv.vercel.app', width: 390, height: 844 },
@@ -26,13 +26,22 @@ try {
       contentType: 'text/html',
       body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}iframe{border:0;width:min(100vw, 512px);height:auto;aspect-ratio:16 / 9}</style><iframe id="game" width="390" height="219" sandbox="allow-scripts allow-same-origin" src="${gameOrigin}/?cabinet=1" referrerpolicy="strict-origin-when-cross-origin"></iframe><div><button id="a">A</button><button id="b">B</button><button id="c">C</button></div>`,
     }));
+    const optionalRequests = [];
+    context.on('request', r => {
+      if (/\/(?:analytics|consent)[.]js$|gtag|google-analytics|\/_vercel\//.test(r.url())) optionalRequests.push(r.url());
+    });
+    await context.addInitScript(() => {
+      if (globalThis.window.parent !== globalThis.window) globalThis.localStorage.setItem('dv-consent', JSON.stringify({ v: 1, analytics: 'granted' }));
+    });
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(host + '/__cabinet_smoke');
     await page.frameLocator('#game').locator('canvas').waitFor();
     const frame = page.frames().find(f => f.url().startsWith(gameOrigin));
     assert.ok(frame);
-    await frame.waitForFunction(() => globalThis.game?.scene.isActive('MainMenuScene'));
+    await frame.waitForFunction(() => globalThis.game?.scene.isActive('GameScene') && Boolean(globalThis.game.scene.getScene('GameScene').player));
+    assert.equal(await frame.evaluate(() => globalThis.game.scene.isActive('MainMenuScene')), false);
+    assert.equal(await frame.locator('[data-dv-consent]').count(), 0);
     await page.evaluate(({ nonce, origin }) => {
       const content = globalThis.document.querySelector('iframe').contentWindow;
       const envelope = { type: 'dv-arcade', v: 1, nonce };
@@ -55,8 +64,6 @@ try {
     const rect = await frame.locator('canvas').boundingBox();
     assert.ok(Math.abs(rect.width / rect.height - 16 / 9) < 0.02);
     assert.equal(await frame.locator('html').getAttribute('data-rotate-gate'), 'inactive');
-    await page.locator('#a')[desktop ? 'click' : 'tap']();
-    await frame.waitForFunction(() => globalThis.game.scene.isActive('GameScene') && Boolean(globalThis.game.scene.getScene('GameScene').player));
     const start = await frame.evaluate(() => {
       const gs = globalThis.game.scene.getScene('GameScene');
       return { x: gs.player.x, y: gs.player.y, noTouchOverlay: !gs.touch, dropped: gs.piesDropped };
@@ -82,7 +89,9 @@ try {
     const previousPie = await frame.evaluate(() => globalThis.game.scene.getScene('GameScene').pies.selectedIndex);
     await page.locator('#c')[desktop ? 'click' : 'tap']();
     await frame.waitForFunction(previous => globalThis.game.scene.getScene('GameScene').pies.selectedIndex !== previous, previousPie);
-    console.log(`PASS ${width}x${height}: trusted cross-origin desktop view; tap Play, real diagonal movement, lost-release fail-safe, pie, dash`);
+    assert.deepEqual(optionalRequests, []);
+    assert.equal(await frame.evaluate(() => JSON.parse(globalThis.localStorage.getItem('dv-consent')).analytics), 'granted');
+    console.log(`PASS ${width}x${height}: direct start, tracking off with prior consent unchanged, diagonal movement, deadman, pie, dash`);
     await context.close();
   }
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
