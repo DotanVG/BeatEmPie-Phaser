@@ -14,6 +14,7 @@ import { popIn, pulse } from '../utils/animation';
 import { PieInfoCard } from '../ui/PieInfoCard';
 import { stepFloaters, type MenuFloaterBounds, type MenuFloaterState } from '../utils/menuFloaters';
 import { getHudRightInset } from '../game/displayPolicy';
+import { BEAT_ARCADE, readCabinet, usingCabinet } from '../game/cabinetInput';
 import { installMissClickPuff, menuPieDrop } from '../ui/menuPieFx';
 import { openLeaderboard } from '../leaderboard/panel';
 import { setConsentMenuLinks } from '../utils/consentLinks';
@@ -156,7 +157,9 @@ export class MainMenuScene extends Phaser.Scene {
 
     // Controls line adapts to the device actually being used.
     const touchDevice = this.sys.game.device.input.touch;
-    const controlsText = touchDevice
+    const controlsText = usingCabinet()
+      ? 'Move: cabinet joystick   •   A: play / drop pie   •   B: dash   •   C: switch pie'
+      : touchDevice
       ? 'Move: on-screen joystick   •   Drop pie: tap anywhere in the arena   •   🥧 button: auto-drop\nSelect pie: tap its slot   •   Cycle pie: ↶ / ↷ arrows   •   Dash: 💨 button'
       : 'Move: WASD / Arrows   •   Drop pie: Space or Click   •   Aim: Mouse\nSelect pie: 1-0   •   Cycle: Q / E   •   Dash: Shift   •   Pause: P / Esc';
     this.add
@@ -225,6 +228,7 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    if (readCabinet().pressed & BEAT_ARCADE.primary) this.startGame();
     const dt = Math.min(delta / 1000, 1 / 30);
 
     if (this.floaters.length > 0) {

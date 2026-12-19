@@ -15,7 +15,10 @@ import { hasManagedGameScene, measureViewport, shouldShowRotateGate } from './di
  * `(pointer: coarse)` deliberately excludes mouse users, so a desktop window resized tall
  * never trips the gate. Desktop behaviour is unchanged.
  */
-export function installOrientationGate(game: Phaser.Game): void {
+export function installOrientationGate(
+  game: Phaser.Game,
+  fitCabinet?: (width: number, height: number) => { width: number; height: number; left: number; top: number },
+): void {
   const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
   const root = document.documentElement;
 
@@ -33,16 +36,17 @@ export function installOrientationGate(game: Phaser.Game): void {
 
   const syncViewportShell = (): boolean => {
     const { width, height } = measureViewport(window);
-    const active = shouldShowRotateGate({
+    const cabinet = fitCabinet?.(width, height);
+    const active = !cabinet && shouldShowRotateGate({
       width,
       height,
       coarsePointer: coarsePointerQuery.matches,
     });
 
-    root.style.setProperty('--app-width', `${width}px`);
-    root.style.setProperty('--app-height', `${height}px`);
-    root.style.setProperty('--app-left', `${window.visualViewport?.offsetLeft ?? 0}px`);
-    root.style.setProperty('--app-top', `${window.visualViewport?.offsetTop ?? 0}px`);
+    root.style.setProperty('--app-width', `${cabinet?.width ?? width}px`);
+    root.style.setProperty('--app-height', `${cabinet?.height ?? height}px`);
+    root.style.setProperty('--app-left', `${(window.visualViewport?.offsetLeft ?? 0) + (cabinet?.left ?? 0)}px`);
+    root.style.setProperty('--app-top', `${(window.visualViewport?.offsetTop ?? 0) + (cabinet?.top ?? 0)}px`);
     root.dataset.rotateGate = active ? 'active' : 'inactive';
 
     return active;

@@ -24,11 +24,13 @@ test('page boots Phaser automatically into its existing loader and menu without 
     setTimeout(callback) { boot = callback; },
     Phaser: { Game: class { constructor(value) { assert.equal(value, config); calls.push('game'); return game; } } },
     installOrientationGate(value) { assert.equal(value, game); calls.push('orientation'); },
+    installCabinet() { calls.push('cabinet-check'); },
+    usingCabinet: () => false,
     installFullscreenButton(value) { assert.equal(value, game); calls.push('fullscreen'); },
   });
   assert.equal(typeof boot, 'function');
   boot();
-  assert.deepEqual(calls, ['game', 'orientation', 'fullscreen']);
+  assert.deepEqual(calls, ['cabinet-check', 'game', 'orientation', 'fullscreen']);
   assert.match(read('src/scenes/PreloadScene.ts'), /this\.scene\.start\('MainMenuScene'\)/);
   assert.doesNotMatch(read('src/scenes/MainMenuScene.ts'), /connectLanding|enterGameplay/);
 });
