@@ -4,6 +4,8 @@
 [![Open Production](https://img.shields.io/badge/Production-111827?style=for-the-badge&logo=vercel)](https://beat-em-pie.vercel.app/) [![Open Staging](https://img.shields.io/badge/Staging-2563eb?style=for-the-badge&logo=vercel)](https://beat-em-pie-git-staging-dotanvgs-projects.vercel.app/)
 
 Staging requires authorized Vercel access.
+
+Also playable on: [![Play on itch.io](https://img.shields.io/badge/itch.io-FA5C5C?style=flat-square&logo=itchdotio&logoColor=white)](https://dotanv.itch.io/beatempie) [![Play on Kamario](https://img.shields.io/badge/Kamario-6D28D9?style=flat-square)](https://kamario.games/play/beat-em-pie/)
 <!-- deployment-links:end -->
 
 **BeatEmPie** is a 2D web arcade beat ’em up where **Shushki** fights waves of fish and whales by **dropping magical pies from the sky**. Each pie has a unique power — from explosive cherry blasts to chain-lightning lemon meringue. Master all ten and survive the onslaught, then take down the boss: **Captain Leviathan**.
