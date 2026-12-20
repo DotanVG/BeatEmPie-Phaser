@@ -1,5 +1,11 @@
 # 🥧 BeatEmPie
 
+<!-- deployment-links:begin -->
+[![Open Production](https://img.shields.io/badge/Production-111827?style=for-the-badge&logo=vercel)](https://beat-em-pie.vercel.app/) [![Open Staging](https://img.shields.io/badge/Staging-2563eb?style=for-the-badge&logo=vercel)](https://beat-em-pie-git-staging-dotanvgs-projects.vercel.app/)
+
+Staging requires authorized Vercel access.
+<!-- deployment-links:end -->
+
 **BeatEmPie** is a 2D web arcade beat ’em up where **Shushki** fights waves of fish and whales by **dropping magical pies from the sky**. Each pie has a unique power — from explosive cherry blasts to chain-lightning lemon meringue. Master all ten and survive the onslaught, then take down the boss: **Captain Leviathan**.
 
 Built with **Phaser 4 + TypeScript + Vite**. Runs in any modern browser, no install required.
