@@ -35,11 +35,18 @@ function weekKey(deps: HandlerDeps, nowMs: number): string {
   return key(deps, `lb:week:${isoWeekKey(nowMs)}`);
 }
 
-async function allow(store: LbStore, key: string, limit: number): Promise<boolean> {
-  const count = await store.incr(key);
-  const ttl = await store.pttl(key);
-  if (ttl < 0) await store.expire(key, LIMITS.rateWindowSeconds);
-  return count <= limit;
+/** Counts one hit per key in a single round trip; true where the key is within `limit`. */
+async function allow(store: LbStore, keys: string[], limit: number): Promise<boolean[]> {
+  const results = await store.batch(keys.flatMap((key) => [
+    { op: 'incr' as const, key },
+    // NX starts the window on the first hit only, so a busy key still resets.
+    { op: 'expire' as const, key, seconds: LIMITS.rateWindowSeconds, nx: true },
+  ]));
+  return keys.map((_, i) => Number(results[i * 2]) <= limit);
+}
+
+function rateLimited(): Response {
+  return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
 }
 
 function normalized(nickname: string): string {
@@ -99,9 +106,8 @@ function publicEntry(entry: StoredEntry, rank: number) {
 export async function handleStart(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
   const ip = await ipHash(deps.secret, clientIp(request));
-  if (!(await allow(deps.store, key(deps, `rl:start:${ip}`), LIMITS.startsPerMinute))) {
-    return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
-  }
+  const [ok] = await allow(deps.store, [key(deps, `rl:start:${ip}`)], LIMITS.startsPerMinute);
+  if (!ok) return rateLimited();
   const runId = crypto.randomUUID();
   const issuedAt = deps.now();
   await deps.store.set(key(deps, `run:${runId}`), `v1:${issuedAt}`, LIMITS.runTtlSeconds);
@@ -109,35 +115,41 @@ export async function handleStart(request: Request, deps: HandlerDeps): Promise<
   return json(200, { token });
 }
 
+type SubmitBody = {
+  token?: unknown;
+  nickname?: unknown;
+  score?: unknown;
+  victory?: unknown;
+  version?: unknown;
+};
+
+/**
+ * Fast path: three storage round trips per save (both rate limits, claim the run,
+ * write both boards). Validation that needs no storage runs before any of them,
+ * but its errors are still returned after the IP limit, in the original order.
+ */
 export async function handleSubmit(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
-  const ip = await ipHash(deps.secret, clientIp(request));
-  if (!(await allow(deps.store, key(deps, `rl:submit:${ip}`), LIMITS.submitsPerMinute))) {
-    return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
+  const [ip, raw] = await Promise.all([ipHash(deps.secret, clientIp(request)), request.text()]);
+  let body: SubmitBody | null = null;
+  if (raw.length <= 2048) {
+    try {
+      body = JSON.parse(raw) as SubmitBody;
+    } catch {
+      body = null;
+    }
   }
+  const parsed = body && typeof body.token === 'string' && body.token.length > 0
+    ? await readToken(deps.secret, body.token)
+    : null;
 
-  const raw = await request.text();
-  if (raw.length > 2048) return json(400, { error: 'body' });
-  let body: {
-    token?: unknown;
-    nickname?: unknown;
-    score?: unknown;
-    victory?: unknown;
-    version?: unknown;
-  };
-  try {
-    body = JSON.parse(raw) as typeof body;
-  } catch {
-    return json(400, { error: 'body' });
-  }
-
-  if (typeof body.token !== 'string' || body.token.length === 0) return json(401, { error: 'token' });
-  const parsed = await readToken(deps.secret, body.token);
+  const limits = [key(deps, `rl:submit:${ip}`)];
+  if (parsed) limits.push(key(deps, `rl:submit:run:${parsed.runId}`));
+  const [ipOk, runOk] = await allow(deps.store, limits, LIMITS.submitsPerMinute);
+  if (!ipOk) return rateLimited();
+  if (!body) return json(400, { error: 'body' });
   if (!parsed) return json(401, { error: 'token' });
-
-  if (!(await allow(deps.store, key(deps, `rl:submit:run:${parsed.runId}`), LIMITS.submitsPerMinute))) {
-    return json(429, { error: 'rate' }, { 'retry-after': String(LIMITS.rateWindowSeconds) });
-  }
+  if (!runOk) return rateLimited();
 
   if (typeof body.nickname !== 'string') return json(400, { error: 'nickname' });
   const nickname = body.nickname.trim();
@@ -175,16 +187,16 @@ export async function handleSubmit(request: Request, deps: HandlerDeps): Promise
   const week = weekKey(deps, now);
   const allTimeKey = key(deps, 'lb:all');
   try {
-    await Promise.all([allTimeKey, week].map(async (board) => {
-      // Score-addressed metadata cannot be overwritten by a slower, lower submit.
-      // Write it first so index readers never observe an incomplete row, even on retry.
-      await deps.store.hset(`${board}:entries`, entryField(member, entry.score), JSON.stringify(entry));
-      await deps.store.zadd(`${board}:best`, entry.score, member, { gt: true });
-    }));
-    await Promise.all([
-      deps.store.expire(week, LIMITS.weekTtlSeconds),
-      deps.store.expire(`${week}:best`, LIMITS.weekTtlSeconds),
-      deps.store.expire(`${week}:entries`, LIMITS.weekTtlSeconds),
+    await deps.store.batch([
+      ...[allTimeKey, week].flatMap((board) => [
+        // Score-addressed metadata cannot be overwritten by a slower, lower submit.
+        // The batch keeps order, so index readers never observe an incomplete row.
+        { op: 'hset' as const, key: `${board}:entries`, field: entryField(member, entry.score), value: JSON.stringify(entry) },
+        { op: 'zadd' as const, key: `${board}:best`, score: entry.score, member, gt: true },
+      ]),
+      ...[week, `${week}:best`, `${week}:entries`].map((name) => (
+        { op: 'expire' as const, key: name, seconds: LIMITS.weekTtlSeconds }
+      )),
     ]);
   } catch (error) {
     // Keep this run retryable if storage fails after GETDEL, including partial writes.
@@ -204,9 +216,11 @@ export async function handleBoard(request: Request, deps: HandlerDeps): Promise<
   if (nickname != null && nicknameProblem(nickname)) return json(400, { error: 'nickname' });
   const now = deps.now();
   const boardKey = range === 'week' ? weekKey(deps, now) : key(deps, 'lb:all');
-  const entries = await readBoard(deps.store, boardKey);
   // Optional post-ack lookup also distinguishes a personal best outside the top 50.
-  const ownScore = nickname == null ? null : await deps.store.zscore(`${boardKey}:best`, `n:${normalized(nickname)}`);
+  const [entries, ownScore] = await Promise.all([
+    readBoard(deps.store, boardKey),
+    nickname == null ? null : deps.store.zscore(`${boardKey}:best`, `n:${normalized(nickname)}`),
+  ]);
   const ownEntry = nickname == null ? null : entries.find((entry) => normalized(entry.nickname) === normalized(nickname));
   const best = ownScore == null && !ownEntry ? null : Math.max(ownScore ?? 0, ownEntry?.score ?? 0);
   return json(

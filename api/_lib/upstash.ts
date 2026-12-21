@@ -48,29 +48,25 @@ export async function readHashFields(
 export function upstashStore(): LbStore {
   const db = redis();
   return {
-    async get(key) {
-      return asString(await db.get(key));
+    async batch(ops) {
+      if (!ops.length) return [];
+      // One HTTP request for the whole list instead of one per command.
+      const p = db.pipeline();
+      for (const op of ops) {
+        if (op.op === 'incr') p.incr(op.key);
+        else if (op.op === 'expire') {
+          if (op.nx) p.expire(op.key, op.seconds, 'NX');
+          else p.expire(op.key, op.seconds);
+        } else if (op.op === 'hset') p.hset(op.key, { [op.field]: op.value });
+        else p.zadd(op.key, op.gt ? { ch: true, gt: true } : { ch: true }, { score: op.score, member: op.member });
+      }
+      return p.exec();
     },
     async set(key, value, exSeconds) {
       await db.set(key, value, { ex: exSeconds });
     },
     async getdel(key) {
       return asString(await db.getdel(key));
-    },
-    async incr(key) {
-      return db.incr(key);
-    },
-    async pttl(key) {
-      return db.pttl(key);
-    },
-    async expire(key, seconds) {
-      await db.expire(key, seconds);
-    },
-    async zadd(key, score, member, options) {
-      return (await db.zadd(key, options?.gt ? { ch: true, gt: true } : { ch: true }, { score, member })) ?? 0;
-    },
-    async hset(key, field, value) {
-      await db.hset(key, { [field]: value });
     },
     async hmget(key, fields) {
       return readHashFields(db, key, fields);

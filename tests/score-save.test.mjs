@@ -21,7 +21,7 @@ test('ZADD GT matches Redis: insert, reject lower/tie, accept higher', async () 
   assert.deepEqual(await store.zrangeWithScores('board', 0, -1), [{ member: 'pie', score: 200 }]);
 });
 
-test('submit uses two GT updates, no board/cardinality reads; preserves legacy best and one row per name', async () => {
+test('submit uses two GT updates in 3 round trips, no board/cardinality reads; preserves legacy best and one row per name', async () => {
   let now = Date.UTC(2026, 11, 5);
   const store = new MemoryStore(() => now);
   const calls = [];
@@ -39,8 +39,11 @@ test('submit uses two GT updates, no board/cardinality reads; preserves legacy b
     calls.length = 0;
     const res = await handleSubmit(post({ token, nickname, score, victory: false, version: '1.0.0' }), deps);
     assert.deepEqual(await res.json(), { ok: true });
-    assert.equal(calls.filter(([name]) => name === 'zadd').length, 2);
-    assert.ok(calls.filter(([name]) => name === 'zadd').every((args) => args[4].gt));
+    // Fast path: rate limits, claim the run, write both boards. One request each.
+    assert.deepEqual(calls.map(([name]) => name), ['batch', 'getdel', 'batch']);
+    const zadds = calls.filter(([name]) => name === 'batch').flatMap(([, ops]) => ops).filter((op) => op.op === 'zadd');
+    assert.equal(zadds.length, 2);
+    assert.ok(zadds.every((op) => op.gt));
     assert.ok(!calls.some(([name]) => ['get', 'zcard', 'zrange', 'zrangeWithScores', 'hmget'].includes(name)));
     const board = await (await handleBoard(new Request('http://localhost/api?range=all'), deps)).json();
     assert.equal(board.entries.length, 1);
