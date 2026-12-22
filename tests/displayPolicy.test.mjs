@@ -6,10 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { EventEmitter } from 'node:events';
 
 import {
-  getHudRightInset,
   getRotatePromptLayout,
+  getTopRightLayout,
   hasManagedGameScene,
   measureViewport,
+  PAUSE_RADIUS,
   shouldShowFullscreenButton,
   shouldShowRotateGate,
 } from '../src/game/displayPolicy.ts';
@@ -70,8 +71,19 @@ test('mobile keeps the fullscreen button visible even after entering fullscreen'
   );
 });
 
-test('mobile reserves more top-right HUD space for the fullscreen button', () => {
-  assert.ok(getHudRightInset(true) > getHudRightInset(false));
+test('top-right text and the pause button clear the fixed-size fullscreen button on every screen', () => {
+  const world = { worldWidth: 1920, worldHeight: 1080 };
+  for (const [canvasWidth, canvasHeight] of [[568, 320], [640, 304], [667, 375], [740, 360], [844, 390], [915, 412], [1024, 768], [1920, 1080]]) {
+    // index.html: 58px button, 18px from the top and right edges.
+    const button = { left: canvasWidth - 76, bottom: 76 };
+    const { hudInset, pauseY } = getTopRightLayout({ ...world, canvasWidth, canvasHeight, button });
+    const at = `${canvasWidth}x${canvasHeight}`;
+    assert.ok(((1920 - hudInset) / 1920) * canvasWidth < button.left, `${at}: text runs under the button`);
+    assert.ok(((pauseY - PAUSE_RADIUS) / 1080) * canvasHeight > button.bottom, `${at}: pause is under the button`);
+    assert.ok(pauseY + PAUSE_RADIUS < 444, `${at}: pause reaches the pie arrows`);
+  }
+  assert.deepEqual(getTopRightLayout({ ...world, canvasWidth: 844, canvasHeight: 390, button: null }), { hudInset: 40, pauseY: 210 });
+  assert.deepEqual(getTopRightLayout({ ...world, canvasWidth: 1920, canvasHeight: 1080, button: { left: 1844, bottom: 76 } }), { hudInset: 176, pauseY: 210 });
 });
 
 test('viewport sizing uses the full layout viewport, not the URL-bar-shrunk visual viewport', () => {

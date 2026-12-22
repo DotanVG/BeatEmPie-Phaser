@@ -193,6 +193,17 @@
       #fullscreen-btn:active {
         transform: scale(0.96);
       }
+      /* An open leaderboard owns the screen; hidden (not removed) so its box stays measurable. */
+      html[data-lb-board] #fullscreen-btn {
+        visibility: hidden;
+      }
+      /* First-visit cookie box on short landscape phones: end it before the centred Leaderboard
+         button, which starts at 38% of the width. consent.js itself is shared between sites. */
+      @media (orientation: landscape) and (max-height: 500px) {
+        html .dvc-bar {
+          max-width: min(300px, calc(38vw - 16px));
+        }
+      }
       #fullscreen-btn .fs-corner {
         position: absolute;
         width: 14px;

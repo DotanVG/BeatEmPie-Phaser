@@ -13,7 +13,7 @@ import { withEmojiPadding } from '../utils/text';
 import { popIn, pulse } from '../utils/animation';
 import { PieInfoCard } from '../ui/PieInfoCard';
 import { stepFloaters, type MenuFloaterBounds, type MenuFloaterState } from '../utils/menuFloaters';
-import { getHudRightInset } from '../game/displayPolicy';
+import { watchTopRightLayout } from '../game/fullscreen';
 import { BEAT_ARCADE, readCabinet, usingCabinet } from '../game/cabinetInput';
 import { installMissClickPuff, menuPieDrop } from '../ui/menuPieFx';
 import { openLeaderboard } from '../leaderboard/panel';
@@ -83,7 +83,6 @@ export class MainMenuScene extends Phaser.Scene {
   private swimmers: MenuSwimmer[] = [];
   private playButton!: Phaser.GameObjects.Container;
   private starting = false;
-  private readonly relayoutTopRight = () => this.layoutTopRight();
   private readonly floaterBounds: MenuFloaterBounds = {
     minX: 40,
     maxX: GAME_WIDTH - 40,
@@ -202,10 +201,9 @@ export class MainMenuScene extends Phaser.Scene {
       .setDepth(MENU_CHROME_DEPTH);
 
     this.buildMuteToggle();
-    this.layoutTopRight();
-    document.addEventListener('fullscreenchange', this.relayoutTopRight);
-    document.addEventListener('webkitfullscreenchange', this.relayoutTopRight as EventListener);
-    window.addEventListener('resize', this.relayoutTopRight);
+    const stopTopRightLayout = watchTopRightLayout(this.sys.game.canvas, ({ hudInset }) => {
+      this.muteLabel.setX(GAME_WIDTH - hudInset);
+    });
 
     this.add
       .text(cx, GAME_HEIGHT - 40, 'A game by Dotan · Romi · Noam', {
@@ -221,9 +219,7 @@ export class MainMenuScene extends Phaser.Scene {
     setConsentMenuLinks(true);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       setConsentMenuLinks(false);
-      document.removeEventListener('fullscreenchange', this.relayoutTopRight);
-      document.removeEventListener('webkitfullscreenchange', this.relayoutTopRight as EventListener);
-      window.removeEventListener('resize', this.relayoutTopRight);
+      stopTopRightLayout();
     });
   }
 
@@ -460,11 +456,6 @@ export class MainMenuScene extends Phaser.Scene {
         if (!muted) this.audio.playMusic(AUDIO.musicMenu);
       });
     });
-  }
-
-  private layoutTopRight(): void {
-    const button = document.getElementById('fullscreen-btn') as HTMLButtonElement | null;
-    this.muteLabel?.setX(GAME_WIDTH - getHudRightInset(Boolean(button && !button.hidden)));
   }
 
   /**
