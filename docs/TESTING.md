@@ -57,6 +57,10 @@ Chromium page-scale emulation at 2x, enters from both orientations, and verifies
 canvas, player, touch controls and fullscreen button fit the visible 812x375 landscape
 viewport. It also checks that the menu boots directly and retains permissive zoom metadata.
 
+`node tools/check-touch-overlap.mjs` starts its own dev server and checks, at nine phone and tablet
+sizes, that no cookie box, dialog or floating button sits on top of a control in the menu, the
+leaderboard, a run and the end screen. CI runs it with the runner's Chrome and keeps the screenshots.
+
 The game loop is delta-driven, so it can be stepped headlessly for smoke testing. With the
 dev server running and the game exposed on `window.game` (dev builds only), `game.loop.step(t)`
 can be pumped with increasing timestamps to fast-forward `GameScene` and assert no exceptions,
