@@ -1,4 +1,4 @@
-import type { LbStore } from './store.ts';
+import type { LbStore, StoreOp } from './store.ts';
 
 /** In-memory Redis stand-in for unit tests. TTL follows the injected clock. */
 export class MemoryStore implements LbStore {
@@ -61,9 +61,25 @@ export class MemoryStore implements LbStore {
     return at - this.now();
   }
 
-  async expire(key: string, seconds: number): Promise<void> {
+  async expire(key: string, seconds: number, nx = false): Promise<void> {
     if (!this.has(key)) return;
+    if (nx && this.deadlines.has(key)) return;
     this.deadlines.set(key, this.now() + seconds * 1000);
+  }
+
+  /** Counts round trips so tests can pin the fast path. */
+  batches = 0;
+
+  async batch(ops: StoreOp[]): Promise<unknown[]> {
+    this.batches++;
+    const results: unknown[] = [];
+    for (const op of ops) {
+      if (op.op === 'incr') results.push(await this.incr(op.key));
+      else if (op.op === 'expire') results.push(await this.expire(op.key, op.seconds, op.nx));
+      else if (op.op === 'hset') results.push(await this.hset(op.key, op.field, op.value));
+      else results.push(await this.zadd(op.key, op.score, op.member, { gt: op.gt ?? false }));
+    }
+    return results;
   }
 
   async zadd(key: string, score: number, member: string, options?: { gt: boolean }): Promise<number> {

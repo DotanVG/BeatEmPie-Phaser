@@ -263,6 +263,40 @@ test('rate limits are per IP hash and per token', async () => {
   assert.equal(await submitter.store.get(`run:${runId}`), null);
 });
 
+test('rate limit window starts on the first hit and is not extended by later hits', async () => {
+  const game = world('203.0.113.60');
+  for (let i = 0; i < LIMITS.startsPerMinute; i++) {
+    assert.equal((await game.start()).status, 200);
+    game.advance(5_000);
+  }
+  assert.equal((await game.start()).status, 429);
+  // Hits ran from 0s to 50s. The window opened at 0s, so it is still closed at 59s
+  // and open again at 61s, even though the latest hit was only 11s earlier.
+  game.advance(9_000);
+  assert.equal((await game.start()).status, 429);
+  game.advance(2_000);
+  assert.equal((await game.start()).status, 200);
+});
+
+test('start costs two storage round trips and a save costs three', async () => {
+  const game = world('203.0.113.70');
+  const trips = () => game.store.batches;
+  let getdels = 0;
+  const getdel = game.store.getdel.bind(game.store);
+  game.store.getdel = (k) => { getdels++; return getdel(k); };
+  let sets = 0;
+  const set = game.store.set.bind(game.store);
+  game.store.set = (...args) => { sets++; return set(...args); };
+  const before = trips();
+  const { token } = await game.start();
+  assert.equal(trips() - before + sets, 2);
+  game.advance(80_000);
+  const mid = trips();
+  const res = await game.submit(token, { score: 100 });
+  assert.equal(res.status, 200);
+  assert.equal(trips() - mid + getdels, 3);
+});
+
 test('boards keep the top 50 for the ISO week and all-time', async () => {
   const game = world('203.0.113.60');
   for (let score = 1; score <= 51; score++) {
