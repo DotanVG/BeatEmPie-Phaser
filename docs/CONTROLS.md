@@ -42,6 +42,7 @@ automatically on touch devices.
 
 - The semi-transparent top-right fullscreen button is available on both desktop and touch
   layouts when the current browser supports the Fullscreen API.
+  On short screens the touch pause button and the score move to stay clear of it.
 - Pies are **sky-drop attacks**: a warning marker shows where the pie will land, then it
   falls from above and impacts after a short delay (longer for the heavy Meat Pie).
 - Targeting depends on the pie: ground-target pies land at your cursor / nearest enemy,

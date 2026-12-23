@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import type { GameScene } from '../scenes/GameScene';
 import { DEPTHS, GAME_WIDTH, GAME_HEIGHT } from '../game/constants';
+import { PAUSE_RADIUS } from '../game/displayPolicy';
+import { watchTopRightLayout } from '../game/fullscreen';
 import { GameEvents } from '../game/GameEvents';
 import { emojiText } from '../utils/text';
 
@@ -36,8 +38,14 @@ export class TouchControls {
 
     this.makeButton(GAME_WIDTH - 200, GAME_HEIGHT - 200, 110, '🥧', 0xff6a4d, () => scene.pies.dropAuto());
     this.makeButton(GAME_WIDTH - 200, GAME_HEIGHT - 430, 84, '💨', 0x4f8cff, () => scene.player.tryDash());
-    // Mobile-only pause, top-right just below the fullscreen button.
-    this.makeButton(GAME_WIDTH - 88, 210, 44, '⏸', 0xffe08a, () => scene.togglePause());
+    // Mobile-only pause, top-right just below the fullscreen button at any screen size.
+    const pause = this.makeButton(GAME_WIDTH - 88, 210, PAUSE_RADIUS, '⏸', 0xffe08a, () => scene.togglePause());
+    const stopTopRightLayout = watchTopRightLayout(scene.sys.game.canvas, ({ pauseY }) => {
+      pause.circle.setY(pauseY);
+      pause.text.setY(pauseY);
+      pause.zone.y = pauseY;
+    });
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stopTopRightLayout);
 
     // Prev / next pie toggle above the dash button, with the current pie between the arrows.
     const togY = GAME_HEIGHT - 590;
@@ -55,7 +63,11 @@ export class TouchControls {
     scene.input.on('pointerupoutside', this.onUp, this);
   }
 
-  private makeButton(x: number, y: number, r: number, label: string, color: number, action: () => void): void {
+  private makeButton(x: number, y: number, r: number, label: string, color: number, action: () => void): {
+    circle: Phaser.GameObjects.Arc;
+    text: Phaser.GameObjects.Text;
+    zone: { x: number; y: number; r: number };
+  } {
     const btn = this.scene.add
       .circle(x, y, r, color, 0.3)
       .setStrokeStyle(4, color, 0.8)
@@ -70,8 +82,10 @@ export class TouchControls {
       e.stopPropagation();
       action();
     });
+    const zone = { x, y, r };
     this.buttons.push({ circle: btn, text });
-    this.controlZones.push({ x, y, r });
+    this.controlZones.push(zone);
+    return { circle: btn, text, zone };
   }
 
   /**

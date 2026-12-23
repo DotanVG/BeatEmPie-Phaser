@@ -158,6 +158,8 @@ function mountBoard(scene: Phaser.Scene, fresh: boolean): () => void {
   overlay.append(card);
   stopKeys(overlay);
   parent().append(overlay);
+  // The floating fullscreen button would sit on Close on narrow phones (see index.html).
+  document.documentElement.dataset.lbBoard = '';
 
   const onKey = (event: KeyboardEvent) => {
     if (overlay.contains(event.target as Node)) return;
@@ -168,6 +170,7 @@ function mountBoard(scene: Phaser.Scene, fresh: boolean): () => void {
   const remove = () => {
     window.removeEventListener('keydown', onKey, true);
     overlay.remove();
+    delete document.documentElement.dataset.lbBoard;
   };
   const closeIt = () => {
     remove();
