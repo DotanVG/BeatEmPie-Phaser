@@ -28,8 +28,8 @@ export class PreloadScene extends Phaser.Scene {
         frameHeight: PLAYER_FRAME.height,
       });
     }
-    // Music is NOT loaded here — it's large and non-blocking; MainMenuScene loads it
-    // in the background once the menu is already playable (see loadMusicDeferred).
+    // Music is loaded in the background by the active scene after boot.
+    // Cabinet mode skips the menu and requests its own first track.
     for (const [key, path] of Object.entries(SFX_FILES)) this.load.audio(key, path);
 
     // Never let a missing asset abort the boot — just log and continue.
