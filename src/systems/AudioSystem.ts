@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SaveSystem } from './SaveSystem';
-import { MUSIC_FILES } from '../utils/assetKeys';
+import { MUSIC_FILES, musicSources } from '../utils/assetKeys';
 
 /**
  * Wraps Phaser's sound manager. Every call checks the audio cache first, so any
@@ -39,7 +39,7 @@ export class AudioSystem {
       });
       // The cabinet enters gameplay directly, and the menu loader stops on scene exit.
       // Phaser ignores an already queued/in-flight copy in this scene.
-      loader.audio(key, path);
+      loader.audio(key, musicSources(path));
       loader.start();
       return;
     }

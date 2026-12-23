@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { MUSIC_FILES, musicSources } from '../src/utils/assetKeys.ts';
 
 const musicPath = 'assets/audio/music/bgm_gameplay_calm.ogg';
 const calm = 'bgm-gameplay-calm';
@@ -29,7 +30,7 @@ function cabinetAudio(muted = false) {
   });
   const sandbox = {
     SaveSystem: { load: () => ({ musicVolume: 0.5, sfxVolume: 0.7, muted }), patch() {} },
-    MUSIC_FILES: { [calm]: musicPath, [boss]: 'assets/audio/music/bgm_boss.ogg' },
+    musicSources, MUSIC_FILES,
   };
   vm.runInNewContext(source, sandbox);
   const scene = {
@@ -44,7 +45,7 @@ function cabinetAudio(muted = false) {
 test('cabinet gameplay requests and plays its first soundtrack without a menu loader', () => {
   const { audio, loader, pending, played } = cabinetAudio();
   audio.playMusic(calm);
-  assert.equal(pending.get(calm), musicPath);
+  assert.deepEqual(pending.get(calm), [musicPath, 'assets/audio/music/bgm_gameplay_calm.mp3']);
   assert.deepEqual(played, []);
   loader.complete(calm);
   assert.deepEqual(played, [[calm, true]]);
@@ -70,4 +71,16 @@ test('mute prevents a request and cancels pending playback', () => {
   audio.setMuted(true);
   loader.complete(calm);
   assert.deepEqual(played, []);
+});
+
+test('every soundtrack offers Vorbis and MP3 alternatives from the same asset directory', () => {
+  for (const path of Object.values(MUSIC_FILES)) {
+    const [ogg, mp3] = musicSources(path);
+    assert.equal(ogg, path);
+    assert.match(mp3, /[.]mp3$/);
+    assert.equal(ogg.slice(0, -4), mp3.slice(0, -4));
+    for (const source of [ogg, mp3]) {
+      assert.equal(existsSync(new URL('../public/' + source, import.meta.url)), true, source);
+    }
+  }
 });

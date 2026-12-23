@@ -144,3 +144,9 @@ export const MUSIC_FILES: Record<string, string> = {
   [AUDIO.musicVictory]: 'assets/audio/music/bgm_victory.ogg',
   [AUDIO.musicGameOver]: 'assets/audio/music/bgm_gameover.ogg',
 };
+
+/** Phaser selects the first codec the browser advertises; only one asset is fetched. */
+export const musicSources = (oggPath: string): string[] => [
+  oggPath,
+  oggPath.replace(/\.ogg$/, '.mp3'),
+];
