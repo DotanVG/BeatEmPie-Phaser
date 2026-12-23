@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { shouldShowFullscreenButton } from './displayPolicy';
+import { GAME_HEIGHT, GAME_WIDTH } from './constants';
+import { getTopRightLayout, shouldShowFullscreenButton } from './displayPolicy';
 
 type FullscreenDocument = Document & {
   webkitExitFullscreen?: () => Promise<void> | void;
@@ -113,4 +114,40 @@ export function installFullscreenButton(game: Phaser.Game): void {
   window.visualViewport?.addEventListener('resize', sync);
 
   sync();
+}
+
+/**
+ * Calls `apply` now and whenever the fullscreen button or the canvas changes on screen, with the
+ * top-right positions that keep clear of the button. Returns the cleanup.
+ */
+export function watchTopRightLayout(
+  canvas: HTMLCanvasElement,
+  apply: (layout: ReturnType<typeof getTopRightLayout>) => void,
+): () => void {
+  const update = (): void => {
+    const button = document.getElementById('fullscreen-btn') as HTMLButtonElement | null;
+    apply(getTopRightLayout({
+      worldWidth: GAME_WIDTH,
+      worldHeight: GAME_HEIGHT,
+      canvasWidth: canvas.clientWidth,
+      canvasHeight: canvas.clientHeight,
+      // offset* ignores the hover/press scale; the button and the canvas share #game-root.
+      button: button && !button.hidden
+        ? { left: button.offsetLeft, bottom: button.offsetTop + button.offsetHeight }
+        : null,
+    }));
+  };
+  update();
+  // The canvas' CSS size settles after the window's resize event (see orientation.ts).
+  const observer = new ResizeObserver(update);
+  observer.observe(canvas);
+  document.addEventListener('fullscreenchange', update);
+  document.addEventListener('webkitfullscreenchange', update);
+  window.addEventListener('resize', update);
+  return () => {
+    observer.disconnect();
+    document.removeEventListener('fullscreenchange', update);
+    document.removeEventListener('webkitfullscreenchange', update);
+    window.removeEventListener('resize', update);
+  };
 }

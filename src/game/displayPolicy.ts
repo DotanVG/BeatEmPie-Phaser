@@ -30,9 +30,38 @@ export function shouldShowFullscreenButton(state: FullscreenButtonState): boolea
   return state.supported && (state.coarsePointer || !state.active);
 }
 
-/** Reserve space for the floating fullscreen button when it is visible over the canvas. */
-export function getHudRightInset(buttonVisible: boolean): number {
-  return buttonVisible ? 176 : 40;
+export interface TopRightLayoutInput {
+  /** Internal (world) canvas size. */
+  worldWidth: number;
+  worldHeight: number;
+  /** On-screen (CSS px) size the canvas is stretched to. */
+  canvasWidth: number;
+  canvasHeight: number;
+  /** The fullscreen button's box in CSS px from the canvas' top-left, or null while it is hidden. */
+  button: { left: number; bottom: number } | null;
+}
+
+/** Clear space kept around the fullscreen button, in CSS px. */
+const FULLSCREEN_GAP = 8;
+export const PAUSE_RADIUS = 44;
+const PAUSE_Y = 210;
+/** Lowest pause position that still clears the pie arrows below it. */
+const PAUSE_MAX_Y = 390;
+
+/**
+ * The fullscreen button keeps a fixed CSS size while the canvas is stretched to the screen, so on
+ * a phone it takes up more of the 1920x1080 world. Returns where the text beside it and the touch
+ * pause button under it must sit (world px) to stay clear of it at the current screen size.
+ */
+export function getTopRightLayout(input: TopRightLayoutInput): { hudInset: number; pauseY: number } {
+  const { worldWidth, worldHeight, canvasWidth, canvasHeight, button } = input;
+  if (!button || canvasWidth <= 0 || canvasHeight <= 0) return { hudInset: 40, pauseY: PAUSE_Y };
+  const inset = ((canvasWidth - button.left + FULLSCREEN_GAP) / canvasWidth) * worldWidth;
+  const below = ((button.bottom + FULLSCREEN_GAP) / canvasHeight) * worldHeight + PAUSE_RADIUS;
+  return {
+    hudInset: Math.max(176, Math.ceil(inset)),
+    pauseY: Math.min(PAUSE_MAX_Y, Math.max(PAUSE_Y, Math.ceil(below))),
+  };
 }
 
 /** Orientation-managed gameplay must be recoverable while paused, not just while active. */

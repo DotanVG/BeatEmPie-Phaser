@@ -52,3 +52,4 @@ test('disconnect clears movement and prevents re-triggering a held button', () =
   bridge.receive(state(3, 1, 1), 431);
   assert.deepEqual(bridge.consume(431), neutral);
 });
+
