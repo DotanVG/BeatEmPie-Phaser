@@ -54,3 +54,8 @@
   }
   #game-root:has([data-game-over-results]) canvas { visibility: hidden; }
 }
+/* The persistent cookie control sits at the bottom-left of the viewport. Keep
+   the action row above it rather than covering either native touch target. */
+body:has(.dvc-pill:not([hidden])) [data-game-over-results] {
+  padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + 28px + 6px);
+}
