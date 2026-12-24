@@ -4,6 +4,8 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../game/constants';
 import { TEX, AUDIO, enemyAssetKey } from '../utils/assetKeys';
 import { AudioSystem } from '../systems/AudioSystem';
 import { attachResultLeaderboard, openLeaderboard } from '../leaderboard/panel';
+import { usingCabinet } from '../game/cabinetInput';
+import { measureViewport, shouldShowRotateGate } from '../game/displayPolicy';
 import { mountGameOverResults } from '../ui/gameOverResults';
 
 /** Defeat recap and accessible, non-modal score and navigation controls. */
@@ -32,14 +34,19 @@ export class GameOverScene extends Phaser.Scene {
       const key = enemyAssetKey(kind, 'swim');
       return this.textures.exists(key) ? [this.textures.getBase64(key, 0)] : [];
     });
-    const cleanup = mountGameOverResults(document.getElementById('game-root') ?? document.body, data, enemies, {
+    const results = mountGameOverResults(document.getElementById('game-root') ?? document.body, data, enemies, {
+      // MainMenuScene uses the same landscape-only canvas gate as play on standalone touch.
+      // Embedded cabinet content is already letterboxed and never needs a device rotation.
+      needsRotation: () => !usingCabinet() && shouldShowRotateGate({
+        ...measureViewport(window), coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+      }),
       retry: restart,
       menu: () => next('MainMenuScene'),
       leaderboard: () => openLeaderboard(this),
       mountSave: (inlineHost, onDismiss) => attachResultLeaderboard(this, { victory: false, inlineHost, onDismiss }),
     });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
-    this.input.keyboard?.once('keydown-R', restart);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown-R', restart));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, results.unmount);
+    this.input.keyboard?.on('keydown-R', results.retry);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.off('keydown-R', results.retry));
   }
 }

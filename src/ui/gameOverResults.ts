@@ -1,12 +1,13 @@
+import { deferUntilLandscape } from '../game/displayPolicy';
 import type { ResultData } from '../types/game';
 import './gameOverResults.css';
 
 export function mountGameOverResults(
   host: HTMLElement, data: ResultData, enemyArt: string[], callbacks: {
-    retry: () => void; menu: () => void; leaderboard: () => void;
+    needsRotation: () => boolean; retry: () => void; menu: () => void; leaderboard: () => void;
     mountSave: (host: HTMLElement, focusRetry: () => void) => void;
   },
-): () => void {
+): { retry: () => void; unmount: () => void } {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const node = document.createElement('section');
   node.dataset.gameOverResults = '';
@@ -61,16 +62,25 @@ export function mountGameOverResults(
     item.addEventListener('click', action);
     return item;
   };
-  let leaving = false;
-  const leave = (action: () => void) => {
-    if (leaving) return;
-    leaving = true;
-    action();
-  };
-  const menu = button('Menu', 'game-over-menu', () => leave(callbacks.menu));
-  const retry = button('Retry', 'game-over-retry', () => leave(callbacks.retry));
+  const prompt = document.createElement('div');
+  prompt.className = 'game-over-rotation';
+  prompt.hidden = true;
+  const instruction = document.createElement('p');
+  instruction.setAttribute('role', 'status');
+  const action = deferUntilLandscape<'retry' | 'menu'>(callbacks.needsRotation,
+    (target) => callbacks[target](),
+    (target) => {
+      prompt.hidden = target === null;
+      instruction.textContent = target === 'retry' ? 'Rotate your device to retry.' : target === 'menu' ? 'Rotate your device to open the game menu.' : '';
+      for (const item of [retry, menu]) item.disabled = target !== null;
+    },
+  );
+  const menu = button('Menu', 'game-over-menu', () => action.request('menu'));
+  const retry = button('Retry', 'game-over-retry', () => action.request('retry'));
   const leaderboard = button('Leaderboard', 'game-over-board', callbacks.leaderboard);
-  actions.append(menu, retry, leaderboard);
+  const cancel = button('Cancel', 'game-over-cancel', action.cancel);
+  prompt.append(instruction, cancel);
+  actions.append(prompt, menu, retry, leaderboard);
   node.append(scroll, actions);
   host.append(node);
   // Keyboard handlers in the game should not consume keystrokes on native controls.
@@ -101,9 +111,19 @@ export function mountGameOverResults(
       frame = requestAnimationFrame(tick);
     }, 230);
   }
-  return () => {
+  const orientation = window.screen.orientation;
+  const viewport = window.visualViewport;
+  window.addEventListener('resize', action.refresh);
+  window.addEventListener('orientationchange', action.refresh);
+  orientation?.addEventListener('change', action.refresh);
+  viewport?.addEventListener('resize', action.refresh);
+  return { retry: () => action.request('retry'), unmount: () => {
+    window.removeEventListener('resize', action.refresh);
+    window.removeEventListener('orientationchange', action.refresh);
+    orientation?.removeEventListener('change', action.refresh);
+    viewport?.removeEventListener('resize', action.refresh);
     clearTimeout(reveal);
     cancelAnimationFrame(frame);
     node.remove();
-  };
+  } };
 }

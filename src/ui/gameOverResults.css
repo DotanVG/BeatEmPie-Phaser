@@ -41,3 +41,16 @@
 @media (prefers-reduced-motion: reduce) {
   .game-over-title, .game-over-parade img, .game-over-score.is-landed { animation: none; }
 }
+.game-over-rotation { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
+  gap: 8px; padding: 4px 8px; border: 1px solid #ffe08a; border-radius: 10px; background: #14123a; }
+.game-over-rotation[hidden] { display: none; }
+.game-over-rotation p { font-size: clamp(13px, 3.2vmin, 18px); }
+.game-over-actions button:disabled { opacity: .65; cursor: default; }
+.game-over-actions .game-over-cancel { border-color: #9aa0c0; padding-inline: 10px; }
+@media (orientation: portrait) and (pointer: coarse) {
+  /* Keep the result UI undistorted; hide the legacy landscape canvas art behind it. */
+  #game-root:has([data-game-over-results]) {
+    background: radial-gradient(ellipse at 50% 36%, #2b245b, #0b0d2b 76%);
+  }
+  #game-root:has([data-game-over-results]) canvas { visibility: hidden; }
+}
