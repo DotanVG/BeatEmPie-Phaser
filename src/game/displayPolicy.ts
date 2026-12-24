@@ -132,3 +132,39 @@ export function getRotatePromptLayout(input: RotatePromptLayoutInput): { x: numb
     scaleY: screenScale / stretchY,
   };
 }
+/**
+ * Own one pending result-screen navigation without changing the live game scene.
+ * Clear it before running an action so resize/orientation bursts cannot replay it.
+ */
+export function deferUntilLandscape<T>(
+  needsRotation: () => boolean,
+  continueTo: (target: T) => void,
+  showPrompt: (target: T | null) => void,
+) {
+  let pending: T | null = null;
+  let committed = false;
+  const finish = (target: T) => {
+    committed = true;
+    pending = null;
+    showPrompt(null);
+    continueTo(target);
+  };
+  return {
+    request(target: T) {
+      if (committed || pending !== null) return;
+      if (!needsRotation()) finish(target);
+      else {
+        pending = target;
+        showPrompt(target);
+      }
+    },
+    refresh() {
+      if (!committed && pending !== null && !needsRotation()) finish(pending);
+    },
+    cancel() {
+      if (committed || pending === null) return;
+      pending = null;
+      showPrompt(null);
+    },
+  };
+}

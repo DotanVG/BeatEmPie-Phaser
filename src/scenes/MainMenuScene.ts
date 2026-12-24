@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, COLORS, DEPTHS } from '../game/constants';
-import { TEX, AUDIO, MUSIC_FILES } from '../utils/assetKeys';
+import { TEX, AUDIO, MUSIC_FILES, musicSources } from '../utils/assetKeys';
 import { AudioSystem } from '../systems/AudioSystem';
 import { SaveSystem } from '../systems/SaveSystem';
 import { PIE_TYPES } from '../data/pieTypes';
@@ -423,7 +423,7 @@ export class MainMenuScene extends Phaser.Scene {
   private loadMusicDeferred(): void {
     const missing = Object.entries(MUSIC_FILES).filter(([key]) => !this.cache.audio.exists(key));
     if (missing.length === 0) return;
-    for (const [key, path] of missing) this.load.audio(key, path);
+    for (const [key, path] of missing) this.load.audio(key, musicSources(path));
     this.load.start();
   }
 

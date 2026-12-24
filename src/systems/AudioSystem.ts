@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SaveSystem } from './SaveSystem';
+import { MUSIC_FILES, musicSources } from '../utils/assetKeys';
 
 /**
  * Wraps Phaser's sound manager. Every call checks the audio cache first, so any
@@ -30,11 +31,16 @@ export class AudioSystem {
     this.currentKey = key;
     if (this.muted) return;
     if (!this.has(key)) {
-      // Music loads in the background (see MainMenuScene) — pick it up once it arrives,
-      // as long as nothing else has been requested since.
-      this.scene.load.once(`filecomplete-audio-${key}`, () => {
+      const path = MUSIC_FILES[key];
+      if (!path) return;
+      const loader = this.scene.load;
+      loader.once(`filecomplete-audio-${key}`, () => {
         if (this.currentKey === key) this.playMusic(key, loop);
       });
+      // The cabinet enters gameplay directly, and the menu loader stops on scene exit.
+      // Phaser ignores an already queued/in-flight copy in this scene.
+      loader.audio(key, musicSources(path));
+      loader.start();
       return;
     }
     try {
@@ -53,6 +59,7 @@ export class AudioSystem {
   }
 
   stopMusic(): void {
+    this.currentKey = '';
     if (this.current) {
       const old = this.current;
       this.scene.tweens.add({
@@ -65,7 +72,6 @@ export class AudioSystem {
         },
       });
       this.current = undefined;
-      this.currentKey = '';
     }
   }
 
