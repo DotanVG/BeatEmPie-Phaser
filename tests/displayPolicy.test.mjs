@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { EventEmitter } from 'node:events';
 
 import {
+  deferUntilLandscape,
   getRotatePromptLayout,
   getTopRightLayout,
   hasManagedGameScene,
@@ -511,4 +512,40 @@ test('portrait result screens remove the rotate prompt and the menu restores it'
     scenes[2].events.emit('create');
     assert.equal(rotate, true);
   }
+});
+
+
+test('result navigation waits in portrait and resumes the original action exactly once', () => {
+  let portrait = true;
+  const actions = [];
+  const prompts = [];
+  const gate = deferUntilLandscape(() => portrait, (to) => actions.push(to), (to) => prompts.push(to));
+  gate.refresh();
+  assert.deepEqual(prompts, [], 'rotating without clicking does not show a result prompt');
+  gate.request('retry');
+  gate.request('menu');
+  gate.refresh();
+  assert.deepEqual(prompts, ['retry']);
+  assert.deepEqual(actions, []);
+  portrait = false;
+  gate.refresh();
+  gate.refresh();
+  gate.request('retry');
+  assert.deepEqual(actions, ['retry']);
+  assert.deepEqual(prompts, ['retry', null]);
+});
+
+test('cancel leaves results active and permits a later landscape menu action', () => {
+  let portrait = true;
+  const actions = [];
+  const prompts = [];
+  const gate = deferUntilLandscape(() => portrait, (to) => actions.push(to), (to) => prompts.push(to));
+  gate.request('retry');
+  gate.cancel();
+  portrait = false;
+  gate.refresh();
+  assert.deepEqual(actions, []);
+  gate.request('menu');
+  assert.deepEqual(actions, ['menu']);
+  assert.deepEqual(prompts, ['retry', null, null]);
 });

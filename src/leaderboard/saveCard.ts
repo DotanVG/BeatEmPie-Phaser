@@ -22,6 +22,18 @@ function ensureStyle(): void {
       width: min(480px, calc(100% - 24px)); padding: 24px 28px; text-align: center;
       border: 4px solid #ffe08a; border-radius: 20px; background: rgba(20,18,58,.97);
       box-shadow: 0 8px 0 #0b0d2b, 0 16px 40px #0b0d2b80; display: grid; gap: 12px; }
+    #lb-save-card[data-inline] { position: static; transform: none; width: 100%; padding: 8px 12px; gap: 5px;
+      border-width: 2px; border-radius: 12px; box-shadow: none; }
+    #lb-save-card[data-inline] h2 { font-size: clamp(15px, 4vh, 23px); }
+    #lb-save-card[data-inline] .lb-score, #lb-save-card[data-inline] .lb-pie { display: none; }
+    #lb-save-card[data-inline] [data-error]:empty { display: none; }
+    #lb-save-card[data-inline] input { min-width: 0; }
+    @media (max-height: 520px) and (min-width: 420px) {
+      #lb-save-card[data-inline] { grid-template-columns: minmax(0,1fr) auto; align-items: end; column-gap: 8px; }
+      #lb-save-card[data-inline] h2, #lb-save-card[data-inline] [data-error] { grid-column: 1 / -1; }
+      #lb-save-card[data-inline] footer { gap: 5px; }
+      #lb-save-card[data-inline] button { padding-inline: 8px; }
+    }
     #lb-save-card[hidden], #lb-save-open[hidden] { display: none; }
     #lb-save-card h2 { margin: 0; font-size: 32px; color: #ffe08a; }
     #lb-save-card .lb-score { margin: 0; font-size: 22px; font-weight: bold; unicode-bidi: isolate; }
@@ -138,14 +150,15 @@ function observeAttempt(save: ScoreSave, openBoard: () => void): void {
 }
 
 /** UI subscribes to a run; requests and the small corner indicator outlive scene navigation. */
-export function mountSaveCard(save: ScoreSave, opts: { pie: string; openBoard: () => void }): () => void {
+export function mountSaveCard(save: ScoreSave, opts: { pie: string; openBoard: () => void; inlineHost?: HTMLElement; onDismiss?: () => void }): () => void {
   ensureStyle();
   if (save.score <= 0 || save.phase === 'saved') return () => {};
   observeAttempt(save, opts.openBoard);
   const form = document.createElement('form');
   form.id = 'lb-save-card';
   form.className = 'lb-save';
-  form.setAttribute('role', 'dialog');
+  if (opts.inlineHost) form.dataset.inline = '';
+  else form.setAttribute('role', 'dialog');
   form.setAttribute('aria-labelledby', 'lb-save-title');
   form.dir = 'ltr'; // English is the game's existing UI; do not infer locale from the browser.
   const pie = document.createElement('img');
@@ -194,10 +207,15 @@ export function mountSaveCard(save: ScoreSave, opts: { pie: string; openBoard: (
   open.id = 'lb-save-open';
   open.className = 'lb-save';
   open.textContent = saveCopy['card.open'];
-  host().append(form, open);
+  if (opts.inlineHost) opts.inlineHost.append(form);
+  else host().append(form, open);
   let dismissed = false;
   let opened = false;
   const layout = () => {
+    if (opts.inlineHost) {
+      form.hidden = dismissed || save.phase !== 'ready';
+      return;
+    }
     if (save.phase !== 'ready') { form.hidden = true; open.hidden = true; return; }
     // Result buttons occupy y=678..762 of the 1080 world, with 6px hover allowance.
     const canvas = host().querySelector('canvas')?.getBoundingClientRect() ?? host().getBoundingClientRect();
@@ -231,12 +249,13 @@ export function mountSaveCard(save: ScoreSave, opts: { pie: string; openBoard: (
     }
   });
   form.addEventListener('submit', (event) => { event.preventDefault(); save.start(input.value); });
+  const dismiss = () => { dismissed = true; layout(); if (opts.inlineHost) opts.onDismiss?.(); else open.focus(); };
   form.addEventListener('keydown', (event) => {
     event.stopPropagation();
-    if (event.key === 'Escape') { dismissed = true; layout(); open.focus(); }
+    if (event.key === 'Escape') dismiss();
   });
   open.addEventListener('click', () => { dismissed = false; opened = true; layout(); input.focus(); });
-  skip.addEventListener('click', () => { dismissed = true; layout(); open.focus(); });
+  skip.addEventListener('click', dismiss);
   window.addEventListener('resize', layout);
   window.visualViewport?.addEventListener('resize', layout);
   // Window resize can precede Phaser FIT. Observe the canvas's final CSS size.
