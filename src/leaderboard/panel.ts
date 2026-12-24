@@ -67,7 +67,7 @@ function ensureStyle(): void {
     #lb-board li.is-you { background: rgba(255, 224, 138, 0.18); color: #ffe08a; }
     #lb-board .lb-terms { color: #9aa0c0; font-size: 14px; }
     @media (orientation: portrait) and (pointer: coarse) {
-      #lb-board { display: none !important; }
+      #game-root:not(:has([data-game-over-results])) #lb-board { display: none !important; }
     }
   `;
   document.head.appendChild(style);
@@ -80,23 +80,27 @@ function stopKeys(node: HTMLElement): void {
 /** Non-modal save card on positive-score result screens. */
 export function attachResultLeaderboard(
   scene: Phaser.Scene,
-  opts: { victory: boolean },
+  opts: { victory: boolean; inlineHost?: HTMLElement; onDismiss?: () => void },
 ): void {
   watch(scene);
   const delay = opts.victory ? 200 : 1100;
-  scene.time.delayedCall(delay, () => {
-    if (!scene.scene.isActive()) return;
+  const mount = () => {
+    // Inline is mounted by GameOverScene.create (including reduced motion),
+    // before Phaser necessarily marks the scene RUNNING. Only timers need this guard.
+    if (!opts.inlineHost && !scene.scene.isActive()) return;
     const save = currentScoreSave();
     if (!save || save.score <= 0) return;
     closeCard?.();
     const pie = scene.textures.getBase64(PIE_TYPES[0].assetKey);
-    closeCard = mountSaveCard(save, { pie, openBoard: () => {
+    closeCard = mountSaveCard(save, { pie, inlineHost: opts.inlineHost, onDismiss: opts.onDismiss, openBoard: () => {
       const active = scene.scene.manager.getScenes(false).find((candidate) =>
         ['GameOverScene', 'VictoryScene', 'MainMenuScene', 'GameScene'].includes(candidate.scene.key)
         && (candidate.scene.isActive() || candidate.scene.isPaused()));
       if (active) openLeaderboard(active, { fresh: true });
     } });
-  });
+  };
+  if (opts.inlineHost) mount();
+  else scene.time.delayedCall(delay, mount);
 }
 
 /** All-time / this week. The player's own best row is highlighted from the name saved on this device. */
