@@ -206,7 +206,7 @@ export class MainMenuScene extends Phaser.Scene {
     });
 
     this.add
-      .text(cx, GAME_HEIGHT - 40, 'A game by Dotan · Romi · Noam', {
+      .text(cx, GAME_HEIGHT - 40, 'A game by Dotan · Romi', {
         fontFamily: 'Trebuchet MS, sans-serif',
         fontSize: '24px',
         color: '#7a7fb0',
