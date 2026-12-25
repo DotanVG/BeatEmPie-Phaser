@@ -20,7 +20,7 @@
 
 > **Music status:** all six tracks are AI-generated placeholders, not final compositions.
 > They stay in place — and `AudioSystem` keeps treating them as normal music — until
-> Noam creates the real soundtrack.
+> the final soundtrack is ready.
 
 ## Source paths inspected
 

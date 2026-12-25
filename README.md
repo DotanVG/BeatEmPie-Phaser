@@ -28,7 +28,7 @@ Survive seven waves using ten pies, each with its own power, and defeat the boss
 No. It runs in any modern browser, on desktop or on a phone held in landscape with an on-screen joystick and buttons.
 
 **Who made it?**
-[Dotan Veretzky](https://dotanv.vercel.app) (programming, design, project management), with Romi (art) and Noam (music and sound).
+[Dotan Veretzky](https://dotanv.vercel.app) (programming, design, project management), with Romi (art).
 
 ## 🎮 Gameplay
 
@@ -153,7 +153,7 @@ Use `pipx install "graphifyy==0.9.30"` or an isolated virtual environment if
 
 - **Dotan** — Developer (programming, design, project management)
 - **Romi** — Artist (character art, animations, environment)
-- **Noam** — Composer (SFX, soundtrack)
+- **Current soundtrack** — AI-generated placeholder music
 
 ## 📁 Project Structure
 

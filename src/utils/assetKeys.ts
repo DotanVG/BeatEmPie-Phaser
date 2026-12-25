@@ -133,7 +133,7 @@ export const SFX_FILES: Record<string, string> = {
 
 /**
  * Real music files (OGG, transcoded from source WAVs — placeholder soundtrack pending
- * Noam's final pass). AudioSystem only plays a track if its key actually loaded; these
+ * the final soundtrack). AudioSystem only plays a track if its key actually loaded; these
  * load lazily in the background from MainMenuScene rather than blocking the boot screen.
  */
 export const MUSIC_FILES: Record<string, string> = {
