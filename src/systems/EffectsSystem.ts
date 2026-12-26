@@ -5,15 +5,18 @@ import { FloatingText, FloatingTextOptions } from '../ui/FloatingText';
 import type { ParticleMeta } from '../types/game';
 import { FX } from '../data/balance';
 import { DashEffects } from './DashEffects';
+import { HealEffects } from './HealEffects';
 
 type ShakeKind = 'small' | 'medium' | 'big';
 
 /** All non-gameplay visual feedback: particles, rings, lightning, shakes, flashes, text. */
 export class EffectsSystem {
   readonly dash: DashEffects;
+  readonly heal: HealEffects;
 
   constructor(private scene: Phaser.Scene) {
     this.dash = new DashEffects(scene);
+    this.heal = new HealEffects(scene);
   }
 
   /** One-shot particle explosion using a pie/effect's particle metadata. */
