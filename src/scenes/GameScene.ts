@@ -188,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.player.health = Math.min(this.player.maxHealth, this.player.health + 30);
       this.bus.emit(GameEvents.PLAYER_HEALTH_CHANGED, { health: this.player.health, max: this.player.maxHealth });
+      this.effects.heal.play(this.player);
       this.effects.floatingText(this.player.x, this.player.y - 120, '❤️ +30 HP', { color: '#6ee7a8', fontSize: 30 });
     }
   }
