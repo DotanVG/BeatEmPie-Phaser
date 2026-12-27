@@ -29,7 +29,7 @@
     "typescript",
     "vite"
   ],
-  "author": "Dotan, Romi, Noam",
+  "author": "Dotan, Romi",
   "license": "MIT",
   "dependencies": {
     "@upstash/redis": "^1.41.1",
