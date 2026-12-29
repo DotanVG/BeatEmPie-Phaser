@@ -147,7 +147,7 @@ Use `pipx install "graphifyy==0.9.30"` or an isolated virtual environment if
 - **`staging`** — the active integration branch; all feature work merges here first.
 - **feature branches** — branch off `staging`, open PRs back into `staging`.
 
-`main` is promoted from `staging` (fast-forward whenever possible) only after validation. Direct commits and feature PRs to `main` are not allowed. Full details in [docs/BRANCH_STRATEGY.md](docs/BRANCH_STRATEGY.md).
+Production changes are validated on staging first. See [docs/BRANCH_STRATEGY.md](docs/BRANCH_STRATEGY.md) for scoped releases and back-sync.
 
 ## 👥 Credits
 

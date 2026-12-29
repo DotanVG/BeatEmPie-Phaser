@@ -26,7 +26,7 @@ Use this for any feature/fix on BeatEmPie-Phaser.
 
 ## Hard rules
 
-- Never commit to / PR into `main`. `main` is promoted from `staging` (fast-forward) after validation.
+- Send feature and hotfix PRs to staging first. Follow docs/BRANCH_STRATEGY.md for scoped production releases.
 - Never mention Unity / conversion / port / migration in public-facing files.
 - Never leave build/type errors, fake imports, or dead code.
 - Keep the 10-pie arsenal and the sky-drop fantasy intact.

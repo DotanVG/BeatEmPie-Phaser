@@ -70,8 +70,7 @@ State transitions:
 ## How staging is promoted to main
 
 Promotion is human-gated and validation-gated. Once `staging` is approved and green, `main`
-is fast-forwarded to `staging` and pushed (see [BRANCH_STRATEGY.md](BRANCH_STRATEGY.md)).
-Fast-forward is preferred; if `main` can’t fast-forward, the agent stops and documents the blocker.
+is promoted only after the exact approved changes pass staging and release checks (see [BRANCH_STRATEGY.md](BRANCH_STRATEGY.md)).
 
 ## What to do when blocked
 

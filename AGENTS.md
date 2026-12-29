@@ -38,8 +38,8 @@ Gate before any PR: `typecheck && build && lint` (details: `docs/TESTING.md`). N
 
 ## Branching
 
-- Branch from the latest `origin/staging`; PRs target `staging`, never `main`. Never commit to `main`.
-- `staging` â†’ `main` only by fast-forward after validation. `staging` is the only integration branch â€” don't revive `dev`.
+- Branch from latest staging; feature and hotfix PRs target staging. Never commit directly to main.
+- Use [Branch Strategy](docs/BRANCH_STRATEGY.md) for verified staging-first promotion, including selective releases and one-way back-sync.
 - PR body: summary, validation commands run, visuals if relevant, `Closes #<N>` when applicable.
 
 ## Public-facing rule
