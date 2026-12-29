@@ -83,7 +83,7 @@ and keep the game fully playable until bespoke art is dropped in.
 
 ## Missing assets & fallbacks
 
-- **SFX** — no sound-effect files exist yet. `AudioSystem` checks the audio cache
+- **SFX** — the kill hitmarker is a procedurally generated placeholder. `AudioSystem` checks the audio cache
   before every `playSfx()` call, so missing SFX are silent no-ops; music is unaffected.
 - **Enemy / pie / background art** — all covered by runtime placeholders, so no
   missing file is ever referenced directly. Replacing a placeholder is as simple as
