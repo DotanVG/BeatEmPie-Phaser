@@ -153,7 +153,8 @@ Use `pipx install "graphifyy==0.9.30"` or an isolated virtual environment if
 
 - **Dotan** — Developer (programming, design, project management)
 - **Romi** — Artist (character art, animations, environment)
-- **Current soundtrack** — AI-generated placeholder music
+- **Current audio** — AI-generated placeholder music and procedural placeholder sound effects
+<!-- Restore the composer credit for Noam Ouzana only after his soundtrack or sound work ships. -->
 
 ## 📁 Project Structure
 
