@@ -465,3 +465,25 @@ test('submit accepts 2048 UTF-8 bytes and rejects a stream beyond the fixed boun
     assert.equal(canceled, !accepted);
   }
 });
+
+test('valid small submission remains retryable after size rejection or transient store write failure', async () => {
+  const w = world();
+  const { token } = await w.start();
+  w.advance(20_000);
+  const tooLarge = await w.submit(token, { filler: ' '.repeat(2049) });
+  assert.equal(tooLarge.status, 400);
+  assert.deepEqual(tooLarge.body, { error: 'body' });
+  const realBatch = w.store.batch.bind(w.store);
+  let failed = false;
+  w.store.batch = (ops) => {
+    if (!failed && ops.some((op) => op.op === 'zadd')) {
+      failed = true;
+      throw new Error('synthetic storage write failure');
+    }
+    return realBatch(ops);
+  };
+  await assert.rejects(w.submit(token), /synthetic storage write failure/);
+  assert.ok(failed);
+  assert.equal((await w.submit(token)).status, 200);
+  assert.equal((await w.submit(token)).status, 409);
+});
