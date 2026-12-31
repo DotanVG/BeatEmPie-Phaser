@@ -253,3 +253,12 @@ test('compact CSS positions the pill at the bottom-left, 28px tall', () => {
   assert.match(css, /\.dvc-pill\{[^}]*bottom:max\(8px,env\(safe-area-inset-bottom\)\)/);
   assert.match(css, /\.dvc-pill\{[^}]*height:28px/);
 });
+
+test('both languages identify the optional analytics providers', () => {
+  for (const lang of ['en', 'he']) {
+    const bar = load({ lang }).bar();
+    const copy = all(bar, n => n.tagName === 'P')[0].textContent;
+    assert.match(copy, lang === 'he' ? /רק באישורכם/ : /Only if you accept/);
+    assert.match(copy, /Google Analytics .*Vercel Web Analytics .*Speed Insights/);
+  }
+});

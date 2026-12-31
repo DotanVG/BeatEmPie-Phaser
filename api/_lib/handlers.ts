@@ -123,6 +123,30 @@ type SubmitBody = {
   version?: unknown;
 };
 
+const SUBMIT_BODY_BYTES = 2048;
+
+async function readSubmitBody(request: Request): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(SUBMIT_BODY_BYTES);
+  let used = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return new TextDecoder().decode(bytes.subarray(0, used));
+      if (value.byteLength > bytes.length - used) {
+        // Signal cancellation without letting a slow source hold the response.
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      bytes.set(value, used);
+      used += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /**
  * Fast path: three storage round trips per save (both rate limits, claim the run,
  * write both boards). Validation that needs no storage runs before any of them,
@@ -130,9 +154,9 @@ type SubmitBody = {
  */
 export async function handleSubmit(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
-  const [ip, raw] = await Promise.all([ipHash(deps.secret, clientIp(request)), request.text()]);
+  const [ip, raw] = await Promise.all([ipHash(deps.secret, clientIp(request)), readSubmitBody(request)]);
   let body: SubmitBody | null = null;
-  if (raw.length <= 2048) {
+  if (raw !== null) {
     try {
       body = JSON.parse(raw) as SubmitBody;
     } catch {
