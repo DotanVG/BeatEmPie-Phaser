@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
+import { TextEncoder } from 'node:util';
+import { ReadableStream } from 'node:stream/web';
 
 import {
   GAME_VERSION,
@@ -432,4 +434,56 @@ test('hook, storage names and version stay wired without a new env var', () => {
   assert.match(upstash, /KV_REST_API_URL/);
   assert.match(upstash, /KV_REST_API_TOKEN/);
   assert.doesNotMatch(upstash, /eyJ[A-Za-z0-9_-]{20,}/);
+});
+
+test('submit accepts 2048 UTF-8 bytes and rejects a stream beyond the fixed bound', async () => {
+  const encoder = new TextEncoder();
+  for (const expected of [2047, 2048, 2049]) {
+    const { deps } = world();
+    const prefix = '{"label":"\u00e9';
+    const suffix = '"}';
+    const payload = encoder.encode(prefix + ' '.repeat(expected - encoder.encode(prefix + suffix).length) + suffix);
+    assert.equal(payload.length, expected);
+    let part = 0;
+    let canceled = false;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (part === 0) controller.enqueue(payload.subarray(0, 11));
+        else if (part === 1) controller.enqueue(payload.subarray(11));
+        else if (expected <= 2048) controller.close();
+        part++;
+      },
+      cancel() { canceled = true; },
+    }, { highWaterMark: 0 });
+    const response = await handleSubmit(new Request('https://game.test/api/leaderboard/submit', {
+      method: 'POST', body: stream, duplex: 'half',
+      headers: { 'x-real-ip': '203.0.113.10' },
+    }), deps);
+    const accepted = expected <= 2048;
+    assert.equal(response.status, accepted ? 401 : 400);
+    assert.deepEqual(await response.json(), { error: accepted ? 'token' : 'body' });
+    assert.equal(canceled, !accepted);
+  }
+});
+
+test('valid small submission remains retryable after size rejection or transient store write failure', async () => {
+  const w = world();
+  const { token } = await w.start();
+  w.advance(20_000);
+  const tooLarge = await w.submit(token, { filler: ' '.repeat(2049) });
+  assert.equal(tooLarge.status, 400);
+  assert.deepEqual(tooLarge.body, { error: 'body' });
+  const realBatch = w.store.batch.bind(w.store);
+  let failed = false;
+  w.store.batch = (ops) => {
+    if (!failed && ops.some((op) => op.op === 'zadd')) {
+      failed = true;
+      throw new Error('synthetic storage write failure');
+    }
+    return realBatch(ops);
+  };
+  await assert.rejects(w.submit(token), /synthetic storage write failure/);
+  assert.ok(failed);
+  assert.equal((await w.submit(token)).status, 200);
+  assert.equal((await w.submit(token)).status, 409);
 });
