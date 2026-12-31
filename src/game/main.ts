@@ -14,6 +14,7 @@ if (!usingCabinet()) {
   const loadConsent = () => {
     const consent = document.createElement('script');
     consent.src = '/consent.js';
+    consent.addEventListener('load', setupVercelAnalytics, { once: true });
     document.head.appendChild(consent);
   };
   analyticsConfig.addEventListener('load', loadConsent, { once: true });
@@ -21,12 +22,27 @@ if (!usingCabinet()) {
   document.head.appendChild(analyticsConfig);
 }
 
-if (!usingCabinet() && location.hostname === 'beat-em-pie.vercel.app') {
-  const beforeSend = <T extends { url: string }>(event: T): T => ({
-    ...event, url: location.origin + location.pathname,
-  });
-  inject({ beforeSend });
-  injectSpeedInsights({ beforeSend });
+function setupVercelAnalytics(): void {
+  if (location.hostname !== 'beat-em-pie.vercel.app') return;
+  type Consent = {
+    get(): 'granted' | 'denied' | null;
+    onChange(listener: () => void): void;
+  };
+  const consent = (globalThis as { dvConsent?: Consent }).dvConsent;
+  if (!consent) return;
+
+  let started = false;
+  const startIfGranted = () => {
+    if (started || consent.get() !== 'granted') return;
+    started = true;
+    // Loaded scripts persist, so check for withdrawal on every event.
+    const beforeSend = <T extends { url: string }>(event: T): T | null =>
+      consent.get() === 'granted' ? { ...event, url: location.origin + location.pathname } : null;
+    inject({ beforeSend });
+    injectSpeedInsights({ beforeSend });
+  };
+  consent.onChange(startIfGranted);
+  startIfGranted();
 }
 
 /**

@@ -78,3 +78,43 @@ test('itch wrapper loads the allowed game URL immediately without a launcher or 
   assert.equal(existsSync(new URL('../src/game/landing.ts', import.meta.url)), false);
   assert.equal(existsSync(new URL('../src/game/entry.ts', import.meta.url)), false);
 });
+
+test('production Vercel loaders follow analytics consent and stop forwarding after withdrawal', () => {
+  const source = ts.transpileModule(read('src/game/main.ts'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ES2020 },
+  }).outputText.replace(/^import .*;\r?\n/gm, '').replace('import.meta.env.DEV', 'false');
+
+  for (const initial of [null, 'granted']) {
+    const calls = [];
+    let state = initial;
+    let notify;
+    const dvConsent = { get: () => state, onChange(fn) { notify = fn; } };
+    const location = new URL('https://beat-em-pie.vercel.app/demo?private=1#fragment');
+    const context = {
+      location, installCabinet() {}, usingCabinet: () => false, setTimeout() {},
+      inject(options) { calls.push(['analytics', options.beforeSend]); },
+      injectSpeedInsights(options) { calls.push(['speed', options.beforeSend]); },
+      document: {
+        createElement() { return { addEventListener(type, fn) { this[type] = fn; } }; },
+        head: { appendChild(script) {
+          if (script.src === '/consent.js') context.dvConsent = dvConsent;
+          script.load?.();
+        } },
+      },
+    };
+    vm.runInNewContext(source, context);
+    const choose = value => { state = value; notify(value); };
+    if (!initial) {
+      assert.equal(calls.length, 0);
+      choose('denied');
+      assert.equal(calls.length, 0);
+      choose('granted');
+    }
+    assert.deepEqual(calls.map(([name]) => name), ['analytics', 'speed']);
+    for (const [, filter] of calls) assert.equal(filter({ url: location.href }).url, location.origin + '/demo');
+    choose('denied');
+    for (const [, filter] of calls) assert.equal(filter({ url: location.href }), null);
+    choose('granted');
+    assert.equal(calls.length, 2);
+  }
+});
