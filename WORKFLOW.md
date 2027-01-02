@@ -129,6 +129,5 @@ npm test             # if configured
 
 ## Branching rules (summary)
 
-- Branch from `staging`; PRs target `staging`; never commit to or PR into `main`.
-- Promote `staging → main` (fast-forward preferred) only after validation.
+- Feature and hotfix PRs target staging first; only scoped, approved release PRs target main after staging validation.
 - See [docs/BRANCH_STRATEGY.md](docs/BRANCH_STRATEGY.md) for full details.

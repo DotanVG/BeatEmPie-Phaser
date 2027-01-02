@@ -9,8 +9,7 @@
 - **feature branches** — short-lived, branched from the latest `origin/staging`, named
   e.g. `feature/<ticket>-<slug>`. They open PRs **into `staging`**.
 
-`main` and `staging` are kept intentionally aligned: `main` is promoted from `staging`,
-fast-forward whenever possible.
+Production changes pass through staging; intentional unreleased work can stay on staging.
 
 ## PR flow
 
@@ -43,33 +42,12 @@ npm run lint
 
 Plus the manual smoke checklist in [TESTING.md](TESTING.md) where relevant.
 
-## Promoting staging → main
+## Promoting staging to main
 
-Only after `staging` is validated:
+Every change, including a hotfix, must pass the normal checks on a staging deployment before reaching production. Record the staging deployment URL, tested commit and approved scope.
 
-```bash
-git fetch origin
-git checkout main
-git merge --ff-only origin/staging   # preferred: fast-forward promotion
-git push origin main
-```
+When staging contains unrelated work, branch from current main and cherry-pick only the tested change(s), including necessary dependencies. Review the exact release diff, run the normal checks, and promote only with approval. If conflict resolution or missing dependencies change the patch, validate that exact candidate in staging again. Never promote the whole staging branch merely to sync.
 
-If `main` **cannot** fast-forward to `staging`, **stop** and document the blocker — do not
-force or create divergent history. Reconcile by getting the missing `main` commits onto
-`staging` first, then retry the fast-forward.
+After release, verify the live deployment. If staging is missing released changes, back-sync only what is missing from main to staging through a reviewed PR, preserving intentional staging-only work. Branches need not share a SHA.
 
-## Recovering from branch drift
-
-- If `staging` drifted from `main`: bring `main`’s unique commits into `staging`
-  (`git merge origin/main` on a sync branch), validate, then resume fast-forward promotion.
-- If a stray commit landed on `main`: cherry-pick it onto `staging`, validate, then realign
-  `main` to `staging`.
-- Never let `dev` and `staging` both act as active integration branches. In **this** repo,
-  `staging` is the single active integration branch. (`dev` exists only in the separate
-  source-reference project and is not used here.)
-
-## Why direct `main` commits are forbidden
-
-`main` is the deploy source and must always build and play. Funnelling everything through
-`staging` + PRs guarantees every change is integrated and validated before it can reach
-production, and keeps the `main`↔`staging` fast-forward relationship intact.
+Keep staging as the single integration branch; do not revive dev.
